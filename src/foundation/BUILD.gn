@@ -26,3 +26,15 @@ executable("http_stream_test") {
     "//url",
   ]
 }
+
+executable("runtime_test") {
+  testonly = true
+  sources = [ "tests/runtime_test.cc" ]
+  deps = [ "//base" ]
+}
+
+executable("process_test") {
+  testonly = true
+  sources = [ "tests/process_test.cc" ]
+  deps = [ "//base" ]
+}

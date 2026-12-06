@@ -14,7 +14,7 @@ fi
 cd "$tree/src"
 [[ $(git -C "$tree" rev-parse HEAD) == d04efe1ea4477c2db24a7d0e2f068b3bee931e45 ]] || { echo 'Unexpected upstream revision' >&2; exit 1; }
 args="$mode
-root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\" ]
+root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\" ]
 chrome_pgo_phase=0
 is_clang=true
 use_sysroot=false
@@ -48,4 +48,6 @@ use_cfi_icall=false"
 ./gn/out/gn check "out/$out" //foundation:foundation_smoke_test
 ./gn/out/gn check "out/$out" //foundation:base_io_test
 ./gn/out/gn check "out/$out" //foundation:http_stream_test
-ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test
+./gn/out/gn check "out/$out" //foundation:runtime_test
+./gn/out/gn check "out/$out" //foundation:process_test
+ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test

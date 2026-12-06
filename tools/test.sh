@@ -8,5 +8,7 @@ done
 case ${1:-debug} in debug) out=Debug;; release) out=Release;; *) echo "Usage: $0 [debug|release]" >&2; exit 2;; esac
 timeout 30s "$tree/src/out/$out/foundation_smoke_test"
 timeout 30s "$tree/src/out/$out/base_io_test"
+timeout 30s "$tree/src/out/$out/runtime_test"
+timeout 30s "$tree/src/out/$out/process_test"
 python3 "$tree/src/foundation/tests/http_stream_fixture.py" "$tree/src/out/$out/http_stream_test"
-echo "Foundation $out smoke, base I/O, HTTP streaming and TLS tests passed"
+echo "Foundation $out runtime, base I/O, process, HTTP streaming and TLS tests passed"
