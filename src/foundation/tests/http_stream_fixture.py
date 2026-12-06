@@ -13,7 +13,7 @@ import threading
 import time
 
 
-def http2_server(listener, cert, key, failures, cancel=False):
+def http2_server(listener, cert, key, failures, cancel=False, streams=1):
     """A small HTTP/2 peer: accept one request and return a static response."""
     def receive_exact(conn, n):
         data = b""
@@ -42,6 +42,7 @@ def http2_server(listener, cert, key, failures, cancel=False):
                 raise RuntimeError("invalid HTTP/2 preface")
             conn.sendall(frame(4, 0, 0, b""))  # SETTINGS
             response_started = False
+            responded = 0
             while True:
                 header = receive_exact(conn, 9)
                 length = int.from_bytes(header[:3], "big")
@@ -66,7 +67,9 @@ def http2_server(listener, cert, key, failures, cancel=False):
                     else:
                         conn.sendall(frame(1, 4, stream, headers) +
                                      frame(0, 1, stream, b'{"received":true}'))
-                        return
+                        responded += 1
+                        if responded >= streams:
+                            return
     except Exception as exc:
         failures.put(exc)
 
@@ -250,18 +253,22 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
-        for cancel in (False, True):
+        for mode in ("h2", "h2-cancel", "h2-multi"):
+          cancel = mode == "h2-cancel"
           with socket.socket() as listener:
               listener.bind(("127.0.0.1", 0))
               listener.listen(1)
               failures = queue.Queue()
+              # h2-multi: 8 concurrent requests must share the ONE connection this
+              # server accepts; a second connection would never be accepted.
               thread = threading.Thread(target=http2_server,
-                                        args=(listener, cert, key, failures, cancel), daemon=True)
+                                        args=(listener, cert, key, failures, cancel,
+                                              8 if mode == "h2-multi" else 1), daemon=True)
               thread.start()
               try:
                   subprocess.run(
                       [sys.argv[1], f"https://127.0.0.1:{listener.getsockname()[1]}/",
-                       str(marker), "h2-cancel" if cancel else "h2"], timeout=20, check=True,
+                       str(marker), mode], timeout=20, check=True,
                     env={**os.environ, "SSL_CERT_FILE": str(root_cert),
                            "SSL_CERT_DIR": str(empty_dir)})
               finally:
@@ -272,6 +279,7 @@ def main():
                   raise failures.get()
     print("Plain HTTP proxy received an absolute-form GET")
     print("HTTP/2 negotiated via ALPN and returned a response")
+    print("Eight concurrent HTTP/2 streams shared one connection")
     print("Self-signed HTTPS certificate was rejected without trust and accepted with explicit trust")
     print("SSL_CERT_DIR certificate trust was honored")
     print("HTTPS JSON POST and headers verified")

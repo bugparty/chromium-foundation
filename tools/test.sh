@@ -17,4 +17,5 @@ timeout 30s "$tree/src/out/$out/brp_probe"
 timeout 60s "$tree/src/out/$out/structured_headers_test" "$tree/src/foundation/tests/structured_headers_data" | tail -3
 python3 "$tree/src/foundation/tests/http_stream_fixture.py" "$tree/src/out/$out/http_stream_test"
 python3 "$tree/src/foundation/tests/http_lifecycle_fixture.py" "$tree/src/out/$out/http_lifecycle_test"
+python3 "$tree/src/foundation/tests/http_edge_fixture.py" "$tree/src/out/$out/http_edge_test"
 echo "Foundation $out runtime, base I/O, watchers, process, HTTP streaming and TLS tests passed"

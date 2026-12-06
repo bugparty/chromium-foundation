@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/at_exit.h"
 #include "foundation/allocator/foundation_allocator.h"
@@ -113,16 +114,46 @@ int main(int argc, char** argv) {
   base::CommandLine::Init(argc, argv);
   const auto& args = base::CommandLine::ForCurrentProcess()->GetArgs();
   CHECK(args.size() == 2u || (args.size() == 3u &&
-      (args[2] == "reject-bad-cert" || args[2] == "post" || args[2] == "h2" || args[2] == "h2-cancel")) ||
+      (args[2] == "reject-bad-cert" || args[2] == "post" || args[2] == "h2" || args[2] == "h2-cancel" || args[2] == "h2-multi")) ||
       (args.size() == 4u && args[2] == "proxy"));
   bool reject_bad_cert = args.size() == 3u && args[2] == "reject-bad-cert";
   bool post = args.size() == 3u && args[2] == "post";
   bool cancel_h2 = args.size() == 3u && args[2] == "h2-cancel";
-  bool http2 = args.size() == 3u && (args[2] == "h2" || cancel_h2);
+  bool multi_h2 = args.size() == 3u && args[2] == "h2-multi";
+  bool http2 = args.size() == 3u && (args[2] == "h2" || cancel_h2 || multi_h2);
   bool proxy = args.size() == 4u;
   base::FeatureList::InitInstance("", "");
   base::SingleThreadTaskExecutor executor(base::MessagePumpType::IO);
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams("foundation-http-test");
+  if (multi_h2) {
+    // Eight simultaneous streams; the fixture server accepts only one connection.
+    constexpr int kStreams = 8;
+    {
+      net::URLRequestContextBuilder multi_builder;
+      multi_builder.set_proxy_resolution_service(
+          net::ConfiguredProxyResolutionService::CreateDirect());
+      auto multi_context = multi_builder.Build();
+      base::RunLoop multi_loop;
+      int done = 0;
+      std::vector<std::unique_ptr<StreamDelegate>> delegates;
+      std::vector<std::unique_ptr<net::URLRequest>> requests;
+      for (int i = 0; i < kStreams; ++i) {
+        delegates.push_back(std::make_unique<StreamDelegate>(
+            base::FilePath(args[1]), false, false, true, false, false,
+            base::BindOnce([](int* d, int n, base::RunLoop* l) { if (++*d == n) l->Quit(); },
+                           &done, kStreams, &multi_loop)));
+        requests.push_back(multi_context->CreateRequest(
+            GURL(args[0]), net::DEFAULT_PRIORITY, delegates.back().get(),
+            net::DefineNetworkTrafficAnnotation("foundation_h2_multi", ""),
+            net::handles::kInvalidNetworkHandle));
+        requests.back()->Start();
+      }
+      multi_loop.Run();
+      for (const auto& d : delegates) CHECK_EQ(d->body(), R"({"received":true})");
+    }
+    base::ThreadPoolInstance::Get()->Shutdown();
+    return 0;
+  }
   {
     net::URLRequestContextBuilder builder;
     builder.set_net_log(net::NetLog::Get());

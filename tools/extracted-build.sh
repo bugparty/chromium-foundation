@@ -14,7 +14,7 @@ case ${FOUNDATION_CCACHE:-0} in
   *) echo 'FOUNDATION_CCACHE must be 0 or 1' >&2; exit 2 ;;
 esac
 ./gn/out/gn gen "out/$out" --args="$gn_args"
-for target in foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe structured_headers_test process_edge_test; do
+for target in foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe structured_headers_test process_edge_test http_edge_test; do
   ./gn/out/gn check "out/$out" "//foundation:$target"
 done
-ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe structured_headers_test process_edge_test
+ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe structured_headers_test process_edge_test http_edge_test
