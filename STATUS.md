@@ -220,3 +220,5 @@ This progress summary does not replace the detailed evidence and limitations bel
 - 2026-12-06 license evidence: link traces of all eight executables in `work/foundation-extracted-sysroot` show identical glibc/gcc-10 inputs; sysroot copyright files now 262 of 265 (snapshot.debian.org fallback added to `tools/fetch-sysroot-copyrights.py`); `THIRD_PARTY_NOTICES` regenerated; `docs/license-review.md` lists the questions that need legal review. No legal review has happened.
 
 - 2026-12-06 measurements: see `docs/measurements.md` (new section) and `tools/measure.py`. Stripped `foundation_smoke_test` 11,308,664 B; median startup 7.3 ms; idle RSS 9.7 MiB; peak RSS 10.7 MiB with 50 concurrent requests; 512 MiB streamed at about 11.8 GiB/s median over loopback from a Python server.
+
+- 2026-12-06 patch docs: `docs/upstream-patches.md` now has a generated all-92-commit table (`tools/inventory-summary.py`); inventory entries for 80305a0d and e78d109a corrected to 'modify' after checking the shipped tree.
