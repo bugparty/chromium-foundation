@@ -1,0 +1,10 @@
+# Candidate baseline; reproducible toolchain and source verification are not yet complete.
+chromium_version=154.0.8037.49
+naiveproxy_release=v154.0.8037.49-5
+naiveproxy_commit=d04efe1ea4477c2db24a7d0e2f068b3bee931e45
+chromium_source_url=https://commondatastorage.googleapis.com/chromium-browser-official/chromium-154.0.8037.49.tar.xz
+chromium_source_sha256=unverified
+clang_revision=llvmorg-24-init-3796-g20e97c4b-27
+clang_linux_x64_sha256=968195fa0b49958e066695df2c7c985d169a20fa06eedb8fcef900a6030edcb0
+gn_revision=150a9d6ba0aa7f407aa4feeabc5f03ce9aa7e04b
+import_date_utc=2026-12-06
