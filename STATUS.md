@@ -230,3 +230,5 @@ This progress summary does not replace the detailed evidence and limitations bel
 - 2026-12-06 snapshot trimming: Fuchsia build-support directories excluded by `tools/extract.py` (140 files); source files listed unconditionally in BUILD.gn kept. New snapshot 35,341 entries; Release build and test passed.
 
 - 2026-12-06 mobile trimming: Android, iOS and Cronet build-support and mobile-only directories excluded by `tools/extract.py` (PLATFORM_DIRS). Fresh snapshot 34,597 entries; Debug and Release build and test passed.
+
+- 2026-12-06 license review item checked by the project owner for source-only distribution; binary distribution still needs questions 1, 2 and 5 answered. `THIRD_PARTY_NOTICES` keeps its review-draft label.
