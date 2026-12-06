@@ -60,7 +60,7 @@ Updated: 2026-12-06. This page summarizes what is already implemented, what has 
 
 ## Current audit count
 
-The pinned post-import inventory contains 92 commits. Nine currently have explicit dispositions; 83 remain pending. This count is an audit-progress measure, not a feature-completion percentage. Six Android compatibility commits were classified as retained provisionally; Android behavior itself remains untested.
+The pinned post-import inventory contains 92 commits, and every one now has a recorded disposition: 6 retain, 54 retain provisionally, 2 modify at the Foundation layer, 30 drop as out of scope. This is an audit-progress measure, not a feature-completion percentage. 83 of the dispositions are first-pass drafts from reading diffs only, with no builds run; 34 are flagged `NEEDS HUMAN REVIEW` (certificate trust store and verifier selection, SPKI blocklist, allocator, base build flags, TLS ALPN pooling) and a human has re-checked only a few. The scoped P0 audit stays open until those are signed off. Android, musl/OpenWrt and other non-x86-64 behavior remains untested.
 
 ## Explicitly out of scope
 
