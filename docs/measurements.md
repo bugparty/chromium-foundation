@@ -6,7 +6,7 @@ For `work/foundation-h2-clean/src/out/Release/foundation_smoke_test`, a copy was
 
 Twenty sequential invocations were timed around `/usr/bin/time` plus process startup and normal shutdown. Median elapsed time was 8.27 ms (minimum 7.66 ms, maximum 16.94 ms); median maximum resident set was 9,872 KiB (range 9,580–10,360 KiB). This includes wrapper overhead and is peak process RSS, not idle resident memory. A no-change `ninja -C out/Release foundation_smoke_test` run reported no work and took 0.27 seconds. These are not isolated benchmarks, and background compilation and host load were not controlled.
 
-Clean-build timings and directory sizes from separate worktrees are recorded in `STATUS.md`. Idle RSS, concurrent-request memory, streaming throughput and source/download size breakdown remain unmeasured.
+Clean-build timings and directory sizes from separate worktrees are recorded in `STATUS.md`. Idle RSS, concurrent-request memory and streaming throughput are measured in the "Runtime measurements" section below; the source/download size breakdown remains unmeasured.
 
 
 ## Runtime measurements (2026-12-06)
