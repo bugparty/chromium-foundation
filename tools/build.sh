@@ -7,10 +7,7 @@ case ${1:-} in
   release) out=Release; mode='is_debug=false is_component_build=false symbol_level=0' ;;
   *) echo "Usage: $0 debug|release" >&2; exit 2 ;;
 esac
-if ! diff -qr "$root/src/foundation" "$tree/src/foundation" >/dev/null; then
-  echo "Foundation overlay differs from $tree; prepare a new worktree before building." >&2
-  exit 1
-fi
+FOUNDATION_WORKTREE="$tree" "$root/tools/verify-source.py"
 cd "$tree/src"
 commit=$(python3 "$root/tools/lock-value.py" "$root/UPSTREAM.lock" naiveproxy_commit)
 [[ $commit =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid pinned commit" >&2; exit 1; }

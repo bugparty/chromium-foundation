@@ -13,3 +13,5 @@ The configuration currently carries upstream settings including disabled file pr
 The experimental Linux process runner is described in [process.md](process.md).
 
 The build restores the pinned Chromium HSTS list and enables its generator. Chromium ignores stale preloaded data after 70 days; the selected revision was already stale at the recorded 2026-12-06 test date. See [security.md](security.md).
+
+Before building, `tools/verify-source.py` reconstructs the pinned tracked files with the maintained patches in a temporary directory and compares them to the prepared tree. It also checks the Foundation overlay, selected restored license files and HSTS input digest. It rejects unexpected tracked source edits. This check does not comprehensively verify untracked files, downloaded toolchain bytes after extraction, host libraries or the GN archive.
