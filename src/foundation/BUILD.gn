@@ -1,0 +1,12 @@
+# Copyright 2026 Chromium Foundation contributors
+# Use of this source code is governed by a BSD-style license.
+
+executable("foundation_smoke_test") {
+  sources = [ "foundation_smoke_test.cc" ]
+  deps = [
+    "//base",
+    "//crypto",
+    "//net",
+    "//url",
+  ]
+}

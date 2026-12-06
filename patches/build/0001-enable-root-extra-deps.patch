@@ -1,0 +1,12 @@
+diff --git a/src/BUILD.gn b/src/BUILD.gn
+index 610c92479e..e8544f918c 100644
+--- a/src/BUILD.gn
++++ b/src/BUILD.gn
+@@ -54,6 +54,7 @@ group("gn_all") {
+   deps = [
+     "//net",
+   ]
++  deps += root_extra_deps
+ }
+ 
+ if (is_android && !is_cronet_build) {
