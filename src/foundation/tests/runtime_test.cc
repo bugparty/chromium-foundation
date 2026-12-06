@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "base/at_exit.h"
+#include "foundation/allocator/foundation_allocator.h"
 #include "base/cancelable_callback.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -32,6 +33,7 @@ class Receiver {
 };
 
 int main() {
+  foundation::InitializeAllocator();
   base::AtExitManager at_exit;
   base::SingleThreadTaskExecutor executor;
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams("foundation-runtime");

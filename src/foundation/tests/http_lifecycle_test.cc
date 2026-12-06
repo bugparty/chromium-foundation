@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "base/at_exit.h"
+#include "foundation/allocator/foundation_allocator.h"
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -78,6 +79,7 @@ class Request final : public net::URLRequest::Delegate {
 };
 
 int main(int argc, char** argv) {
+  foundation::InitializeAllocator();
   base::AtExitManager at_exit;
   base::CommandLine::Init(argc, argv);
   const auto& args = base::CommandLine::ForCurrentProcess()->GetArgs();

@@ -22,7 +22,7 @@ case ${FOUNDATION_CCACHE:-0} in
   *) echo 'FOUNDATION_CCACHE must be 0 or 1' >&2; exit 2 ;;
 esac
 args="$mode
-root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\", \"//foundation:watcher_test\", \"//foundation:http_lifecycle_test\", \"//foundation:hsts_test\", \"//foundation:public_tls_test\" ]
+root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\", \"//foundation:watcher_test\", \"//foundation:http_lifecycle_test\", \"//foundation:hsts_test\", \"//foundation:public_tls_test\", \"//foundation:brp_probe\" ]
 chrome_pgo_phase=0
 is_clang=true
 cc_wrapper = \"$cc_wrapper\"
@@ -49,7 +49,7 @@ enable_bracketed_proxy_uris=true
 enable_quic_proxy_support=true
 enable_disk_cache_sql_backend=false
 use_nss_certs=false
-enable_backup_ref_ptr_support=false
+enable_backup_ref_ptr_support=true
 enable_dangling_raw_ptr_checks=false
 use_clang_modules=false
 use_cfi_icall=false"
@@ -63,4 +63,5 @@ use_cfi_icall=false"
 ./gn/out/gn check "out/$out" //foundation:http_lifecycle_test
 ./gn/out/gn check "out/$out" //foundation:hsts_test
 ./gn/out/gn check "out/$out" //foundation:public_tls_test
-ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test
+./gn/out/gn check "out/$out" //foundation:brp_probe
+ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe

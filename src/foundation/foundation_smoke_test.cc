@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "base/at_exit.h"
+#include "foundation/allocator/foundation_allocator.h"
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -21,6 +22,7 @@
 #include "url/gurl.h"
 
 int main(int argc, char** argv) {
+  foundation::InitializeAllocator();
   base::AtExitManager at_exit;
   base::CommandLine::Init(argc, argv);
   base::FeatureList::InitInstance("", "");

@@ -13,6 +13,7 @@
 #include <string>
 
 #include "base/at_exit.h"
+#include "foundation/allocator/foundation_allocator.h"
 #include "base/base_paths.h"
 #include "base/check.h"
 #include "base/command_line.h"
@@ -37,6 +38,7 @@ void GroupStop(int) {
 }
 
 int main(int argc, char** argv) {
+  foundation::InitializeAllocator();
   base::AtExitManager at_exit;
   base::CommandLine::Init(argc, argv);
   const auto* command = base::CommandLine::ForCurrentProcess();

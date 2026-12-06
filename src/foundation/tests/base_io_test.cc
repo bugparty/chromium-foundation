@@ -4,6 +4,7 @@
 #include <string>
 
 #include "base/at_exit.h"
+#include "foundation/allocator/foundation_allocator.h"
 #include "base/check.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
@@ -17,6 +18,7 @@
 #include "base/values.h"
 
 int main() {
+  foundation::InitializeAllocator();
   base::AtExitManager at_exit;
   const std::string input = R"({"message":"雪☃","values":[1,true,{"x":"ok"}]})";
   auto parsed = base::JSONReader::Read(input, base::JSON_PARSE_RFC);

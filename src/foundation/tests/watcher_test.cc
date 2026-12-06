@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include "base/at_exit.h"
+#include "foundation/allocator/foundation_allocator.h"
 #include "base/check.h"
 #include "base/files/file_descriptor_watcher_posix.h"
 #include "base/files/file_path_watcher.h"
@@ -18,6 +19,7 @@
 #include "base/time/time.h"
 
 int main() {
+  foundation::InitializeAllocator();
   base::AtExitManager at_exit;
   base::SingleThreadTaskExecutor executor(base::MessagePumpType::IO);
   base::FileDescriptorWatcher descriptor_watcher(executor.task_runner());
