@@ -11,11 +11,13 @@
 #include <string>
 
 #include "base/at_exit.h"
+#include "base/base_paths.h"
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/files/scoped_file.h"
+#include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/strings/string_number_conversions.h"
@@ -58,7 +60,9 @@ int main(int argc, char** argv) {
   base::ScopedFD sentinel_high(fcntl(sentinel.get(), F_DUPFD, 200));
   CHECK(sentinel_high.is_valid());
 
-  base::CommandLine child(command->GetProgram());
+  base::FilePath executable;
+  CHECK(base::PathService::Get(base::FILE_EXE, &executable));
+  base::CommandLine child(executable);
   child.AppendArg("child");
   child.AppendArg(temp.GetPath().value());
   child.AppendArg(base::NumberToString(sentinel_high.get()));
@@ -84,7 +88,7 @@ int main(int argc, char** argv) {
   CHECK_EQ(waitpid(process.Pid(), nullptr, WNOHANG), -1);
   CHECK_EQ(errno, ECHILD);
 
-  base::CommandLine sleepy(command->GetProgram());
+  base::CommandLine sleepy(executable);
   sleepy.AppendArg("sleep");
   base::Process sleeper = base::LaunchProcess(sleepy, base::LaunchOptions());
   CHECK(sleeper.IsValid());
