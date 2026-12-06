@@ -22,8 +22,22 @@ jobs:
   snapshot:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    env:
+      # ccache is keyed on the preprocessed source, flags and compiler, so a hit is the
+      # same object a compile would produce. Measured locally (2026-12-06): a cold Release
+      # build took 142 s, a warm rebuild 5 s, and a rebuild in a different directory 4 s.
+      FOUNDATION_CCACHE: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 4G
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('UPSTREAM.lock', 'patches/**', 'src/foundation/**', 'tools/build.sh') }}
+          restore-keys: ccache-${{ runner.os }}-
 
       - name: Prepare machine (disk cleanup runs in the background while packages install)
         run: |
@@ -31,7 +45,7 @@ jobs:
           ( sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL ) &
           cleanup=$!
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
+          sudo apt-get install -y ccache ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
           wait "$cleanup"
           df -h /
 
@@ -71,6 +85,7 @@ jobs:
           cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
           (cd dist && sha256sum * > SHA256SUMS)
           ls -la dist
+          ccache -s
 
       - uses: actions/attest-build-provenance@v2
         with:
