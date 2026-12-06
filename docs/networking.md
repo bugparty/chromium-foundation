@@ -1,0 +1,7 @@
+# Networking validation and limits
+
+The current local integration fixture uses Chromium `URLRequest`, direct proxy resolution and the pinned network stack. It exercises HTTP/1.1 chunked delivery, an HTTPS JSON upload, a self-signed certificate rejected without trust and accepted when explicitly trusted, an HTTP/2 ALPN handshake and one response, and a simple ordinary HTTP request through an HTTP/1 proxy. See STATUS.md for exact validation boundaries. It does not test a reusable production HTTP client, a parsed SSE event stream, certificate hostname/expiry/revocation handling, system trust configuration, connection reuse, concurrency, cancellation, or production timeouts.
+
+For Linux, the retained NaïveProxy `TrustStoreUnix` implementation reads certificate bundles and directories from system locations and honors `SSL_CERT_FILE` and `SSL_CERT_DIR` overrides. The fixture isolates these environment variables. This observation does not complete the security audit of trust-store semantics or certificate policies.
+
+QUIC/HTTP/3 code is present in the GN dependency graph: `net/third_party/quiche` participates in the compiled net target, `HttpNetworkSessionParams::enable_quic` defaults to true, and `URLRequestContextBuilder::SetSpdyAndQuicEnabled` can set it. These observations establish code and configuration availability only; no HTTP/3 negotiation, server, certificate path, feature interaction or performance test has been run. Do not assume HTTP/3 works in this SDK configuration.
