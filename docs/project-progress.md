@@ -39,7 +39,7 @@ Updated: 2026-12-06. This page summarizes what is already implemented, what has 
 ### P0 — Close safety and release blockers
 
 - [ ] Decide Foundation's BackupRefPtr/dangling-pointer settings. Current build arguments explicitly disable both. Either enable and validate runtime initialization in Foundation executables, or document a narrowly justified limitation and the risk; do not claim protection based only on GN compilation.
-- [ ] Validate ordinary HTTPS against a populated system/public CA store and add representative name/expiry/chain rejection cases. Preserve strict certificate verification.
+- [x] Validate ordinary HTTPS against a populated system/public CA store and add representative name/expiry/chain rejection cases. Preserve strict certificate verification. Done in Release only via the opt-in `tools/public-tls-check.sh` (needs network): `example.com` accepted; `badssl.com` expired, wrong-host, self-signed, untrusted-root and incomplete-chain rejected with the expected errors, with no certificate override. Not covered: revocation (`revoked.badssl.com` is accepted, since there is no online revocation checking), Debug, other roots/policies, and non-Fedora trust-store paths. The script is not run by `test.sh`.
 - [ ] Complete retained third-party license obligations, especially per-package copyright/license data for the minimized Debian sysroot. Replace the review-draft label only after manual review.
 - [ ] Complete a scoped Chromium-to-NaïveProxy diff audit for changes affecting retained `base`, `net`, `url`, `crypto`, build flags, allocator/security and source reduction. Do not spend time individually reviewing unrelated platform commits beyond documenting their scope and validation boundary.
 

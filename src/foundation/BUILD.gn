@@ -27,6 +27,12 @@ executable("http_stream_test") {
   ]
 }
 
+executable("public_tls_test") {
+  testonly = true
+  sources = [ "tests/public_tls_test.cc" ]
+  deps = [ "//base", "//net", "//url" ]
+}
+
 executable("runtime_test") {
   testonly = true
   sources = [ "tests/runtime_test.cc" ]
