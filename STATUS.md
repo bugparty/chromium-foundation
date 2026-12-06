@@ -6,8 +6,8 @@
 
 - **Done:** pinned upstream/sysroot, original NaïveProxy Release baseline and smoke, independent GN targets, local runtime/filesystem/process/JSON/network/TLS/HTTP2 tests, staged extraction/update, ccache opt-in, and measured clean snapshot builds.
 - **In progress:** audit 92 NaïveProxy post-import commits against Chromium; 9 now have explicit dispositions and 83 remain pending. Security configuration and complete license review also remain open.
-- **Next:** continue the commit-by-commit audit, beginning with Android-only compatibility commits; then complete open tests, measurements and update-tool validation listed in `PLAN.md`.
-- **Latest commits:** `da33382` (initial upstream audit), `1b88d82` (latest extraction validation record), `5ce9a22` (optional ccache mode).
+- **Next:** resolve memory-safety and public/system trust validation gaps; continue the scoped audit of changes affecting retained components, security and build configuration. Prioritized remaining tasks are in [docs/project-progress.md](docs/project-progress.md).
+- **Latest progress commits:** `90267ce` (Android compatibility audit), `5aae152` (TODO checklist), `da33382` (initial upstream audit); latest extraction validation record: `1b88d82`.
 - **Latest verified extraction:** `work/foundation-extracted-notices`; all 53,283 manifest entries verified. Clean Debug 1:53.31 and Release 1:58.67; full local suites and `gn check` passed. Details and limits: [docs/extraction.md](docs/extraction.md).
 
 This progress summary does not replace the detailed evidence and limitations below.

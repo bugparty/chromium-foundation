@@ -1,0 +1,67 @@
+# Chromium Foundation project progress
+
+Updated: 2026-12-06. This page summarizes what is already implemented, what has actually passed, and what remains. Detailed command logs and caveats are in [STATUS.md](../STATUS.md); the checkbox list is [PLAN.md](../PLAN.md).
+
+## Completed and verified
+
+### Upstream baseline and pins
+
+- Selected NaïveProxy `v154.0.8037.49-5`, commit `d04efe1ea4477c2db24a7d0e2f068b3bee931e45`, with Chromium `154.0.8037.49`, commit `ba187acfd59909f7d8d4fe0b5e9faa3a71ff0e92`.
+- Built the unmodified upstream NaïveProxy Release executable in 2:14.85; upstream smoke passed HTTP 30/30 and HTTPS 30/30. The upstream Debug build failed at link time on missing unexportable-key symbols; details are in `STATUS.md`.
+- Pinned the Linux x86-64 Debian Bullseye sysroot and recorded Clang/GN revisions and local digest evidence in `UPSTREAM.lock`. Bootstrap verifies the sysroot hash against Chromium's pinned metadata.
+
+### Independent Foundation targets
+
+- Added `//foundation:foundation_smoke_test` and supporting test targets, using Chromium GN and direct dependencies on Base, Net, URL and Crypto.
+- Patched the root GN target aggregation and the Linux FilePathWatcher source gate. Gated the unavailable unexportable-key target when device-bound sessions are disabled.
+- GN dependency audits report no NaïveProxy application target or `net/tools/naive` source in the Foundation target closure.
+
+### Functionality with local fixtures
+
+- Base runtime: RunLoop, ThreadPool worker/reply, blocking-capable task, sequenced tasks, delayed tasks, callback cancellation, weak-pointer invalidation and clean task-pool shutdown.
+- Filesystem: JSON read/write/invalid input, UTF-8/nested values, temp directories, bounded file reads, enumeration, memory mapping, atomic file writing, path watcher and descriptor watcher.
+- Process: spawn with argv, environment and working directory; separate stdout/stderr capture; exit code; timeout and termination; child descriptor handling and reaping. General descendant containment and high-volume simultaneous output are not established.
+- Networking: direct GET and JSON POST, custom/auth headers, status and response headers, HTTP/1 chunked incremental streaming/SSE fixture, cancellation/deadline and concurrent/reused request fixtures.
+- TLS: locally generated root/intermediate/server chain is rejected without trust and accepted with roots supplied through `SSL_CERT_FILE` and `SSL_CERT_DIR`. Certificate verification was not disabled. Public CA interoperability, revocation and other policy cases remain open.
+- HTTP/2: local TLS server/client negotiated ALPN `h2` and completed a request. HTTP/3 was inspected but is not integrated or tested.
+- Local test suites pass in Debug and Release in the latest extracted snapshot.
+
+### Build, extraction and update workflow
+
+- Added `tools/bootstrap.sh`, `build.sh`, `test.sh`, `update.py`, `extract.py`, source verification and extraction-manifest verification. Updates stage and validate candidates without replacing the active source tree.
+- A staged update of the pinned release passed Debug/Release builds, tests and GN dependency audits. A fresh extracted snapshot passed manifest verification for 53,283 entries, clean Debug/Release builds, `gn check` and the full local suite.
+- Latest clean extracted-snapshot measurements on Fedora Linux 44 x86-64, 24 logical CPUs: Debug 1:53.31; Release 1:58.67; output directories 1.4 GiB and 179 MiB; snapshot plus outputs 2.5 GiB. Release smoke executable is 15,259,104 bytes, unstripped. These are host-specific results.
+- Added optional `FOUNDATION_CCACHE=1` for incremental development. It is disabled by default; a warmed rebuild produced 2,707 cache hits. This is not a clean-build performance claim.
+- Added GN consumer instructions, security notes, measured-build notes and an automatically generated `THIRD_PARTY_NOTICES` review draft.
+
+## Still to do, in priority order
+
+### P0 — Close safety and release blockers
+
+- [ ] Decide Foundation's BackupRefPtr/dangling-pointer settings. Current build arguments explicitly disable both. Either enable and validate runtime initialization in Foundation executables, or document a narrowly justified limitation and the risk; do not claim protection based only on GN compilation.
+- [ ] Validate ordinary HTTPS against a populated system/public CA store and add representative name/expiry/chain rejection cases. Preserve strict certificate verification.
+- [ ] Complete retained third-party license obligations, especially per-package copyright/license data for the minimized Debian sysroot. Replace the review-draft label only after manual review.
+- [ ] Complete a scoped Chromium-to-NaïveProxy diff audit for changes affecting retained `base`, `net`, `url`, `crypto`, build flags, allocator/security and source reduction. Do not spend time individually reviewing unrelated platform commits beyond documenting their scope and validation boundary.
+
+### P1 — Complete required behavior and reproducibility evidence
+
+- [ ] Add Structured Headers conformance tests for the retained C++ implementation.
+- [ ] Expand process tests for descendant cleanup/containment, large stdout and stderr, descriptor/resource failures and timeout races; document limits if a safe general solution is out of scope.
+- [ ] Expand network lifecycle tests for cancellation and timeout edge cases, concurrent streams and connection reuse; keep HTTP/3 optional and documented.
+- [ ] Run sanitizer configurations where supported and record exact configurations/results.
+- [ ] Validate updater failure atomicity and run it against a different candidate release in staging. Keep the active tree untouched unless every gate passes.
+- [ ] Improve reproducibility evidence for host prerequisites and tool archives; distinguish authoritative upstream digests from locally computed pins.
+
+### P2 — Finish measurements and report
+
+- [ ] Measure stripped executable size, runtime startup latency, idle RSS, memory under concurrent HTTP requests and streaming throughput with repeatable commands and host/compiler/config metadata.
+- [ ] Finish `docs/upstream-patches.md` and `docs/upstream-commit-inventory.md`, linking each retained/removed/modified patch to evidence or an explicit untested boundary.
+- [ ] Produce the final engineering report and consuming-GN-app steps for MiniSWE++ after the release gates above are satisfied.
+
+## Current audit count
+
+The pinned post-import inventory contains 92 commits. Nine currently have explicit dispositions; 83 remain pending. This count is an audit-progress measure, not a feature-completion percentage. Six Android compatibility commits were classified as retained provisionally; Android behavior itself remains untested.
+
+## Explicitly out of scope
+
+Mini-SWE-agent implementation, LLM providers, agent loops, UI, browser automation, JavaScript execution, MCP and a stable binary ABI remain out of scope for this Foundation phase. HTTP/3 is not a blocker for the initial validated HTTP/HTTPS and HTTP/2 client capability.

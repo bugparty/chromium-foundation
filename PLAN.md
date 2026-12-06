@@ -1,6 +1,6 @@
 # Chromium Foundation TODO
 
-Work proceeds through independently verifiable gates. Keep the active source intact; stage updates and extraction before adoption. Each completed milestone gets a separate commit. Detailed evidence and blockers are tracked in [STATUS.md](STATUS.md).
+Work proceeds through independently verifiable gates. Keep the active source intact; stage updates and extraction before adoption. Each completed milestone gets a separate commit. For a narrative summary of completed work and prioritized remaining tasks, see [project-progress.md](docs/project-progress.md). Detailed evidence and blockers are tracked in [STATUS.md](STATUS.md).
 
 ## Completed
 
