@@ -14,6 +14,8 @@ Status 2026-12-06: the engineering evidence below is gathered. **No lawyer or ot
 
 The project distributes **source only**, no built binaries. Questions 1 and 2 concern shipped executables, so they do not apply while that holds; they must be answered before any binary is distributed. The owner also answered question 1 as "sufficient" (everything is open source). These are owner decisions, not legal opinions.
 
+Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will not contain the Debian sysroot; it is a build-time input (pinned headers and libraries, not needed at run time) and is fetched from Chromium storage by digest at bootstrap. **Not yet implemented:** `tools/extract.py` still copies the sysroot and must be changed, then the extraction manifest and `docs/extraction.md` regenerated.
+
 ## Questions for counsel
 
 1. Binaries link the glibc shared libraries dynamically (replaceable on the host) but statically include `Scrt1.o`, `crti.o`, `crtn.o` and `libc_nonshared.a`. Is shipping them without the glibc source, and with only Debian's copyright file, enough under LGPL-2.1+? The embedded copyright file does not discuss these start-up files.
