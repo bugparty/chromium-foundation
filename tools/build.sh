@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+tree=${FOUNDATION_WORKTREE:-"$root/work/foundation"}
+case ${1:-} in
+  debug) out=Debug; mode='is_debug=true is_component_build=true' ;;
+  release) out=Release; mode='is_debug=false is_component_build=false symbol_level=0' ;;
+  *) echo "Usage: $0 debug|release" >&2; exit 2 ;;
+esac
+if ! diff -qr "$root/src/foundation" "$tree/src/foundation" >/dev/null; then
+  echo "Foundation overlay differs from $tree; prepare a new worktree before building." >&2
+  exit 1
+fi
+cd "$tree/src"
+[[ $(git -C "$tree" rev-parse HEAD) == d04efe1ea4477c2db24a7d0e2f068b3bee931e45 ]] || { echo 'Unexpected upstream revision' >&2; exit 1; }
+args="$mode
+root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\" ]
+chrome_pgo_phase=0
+is_clang=true
+use_sysroot=false
+fatal_linker_warnings=false
+treat_warnings_as_errors=false
+is_cronet_build=true
+use_udev=false
+use_aura=false
+use_ozone=false
+use_gio=false
+use_platform_icu_alternatives=true
+use_glib=false
+is_perfetto_embedder=true
+disable_file_support=true
+enable_websockets=false
+use_kerberos=false
+disable_zstd_filter=false
+enable_mdns=false
+enable_reporting=false
+include_transport_security_state_preload_list=false
+enable_device_bound_sessions=false
+enable_bracketed_proxy_uris=true
+enable_quic_proxy_support=true
+enable_disk_cache_sql_backend=false
+use_nss_certs=false
+enable_backup_ref_ptr_support=false
+enable_dangling_raw_ptr_checks=false
+use_clang_modules=false
+use_cfi_icall=false"
+./gn/out/gn gen "out/$out" --args="$args"
+./gn/out/gn check "out/$out" //foundation:foundation_smoke_test
+./gn/out/gn check "out/$out" //foundation:base_io_test
+ninja -C "out/$out" foundation_smoke_test base_io_test

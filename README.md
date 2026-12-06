@@ -1,7 +1,17 @@
 # Chromium Foundation (early development)
 
-This repository is an incomplete Chromium-based C++ foundation experiment. The pinned upstream Release build and its own proxy smoke tests pass on one Linux host. A small independent Foundation executable also builds and runs under inherited upstream Release settings. No SDK release, security audit, reproducible bootstrap, or Foundation networking validation is available yet. See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
+This repository is an incomplete Chromium-based C++ foundation experiment. It has a pinned NaïveProxy baseline, an independent GN smoke executable and initial JSON and filesystem tests. It is not an SDK release: security review, network integration, complete test coverage, reproducible host dependencies, update tooling and the third-party license inventory remain outstanding. See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
 
-The files under `src/foundation` are an overlay for the pinned NaïveProxy source tree, not a standalone Chromium checkout. The root build patch allows GN's existing `root_extra_deps` argument to include the target. The recorded local procedure is in STATUS.md; it assumes the upstream toolchain and a pre-existing baseline build and is not a supported bootstrap or update mechanism. Do not use upstream `tools/import-upstream.sh` as an update mechanism: it rewrites Git history and removes the source tree.
+On Linux x86-64, with the pinned NaïveProxy Git repository available at `references/naiveproxy`:
 
-The full third-party license inventory and notices are outstanding. Upstream licenses must accompany any distribution.
+```sh
+./tools/bootstrap.sh
+./tools/build.sh debug
+./tools/test.sh debug
+./tools/build.sh release
+./tools/test.sh release
+```
+
+The scripts prepare a separate tree under `work/foundation` and refuse to overwrite it. They verify the downloaded Clang archive against the pinned upstream `DEPS` SHA-256. The build still uses host system dependencies; GN's downloaded archive is not independently checksum-verified. The inherited build configuration disables some security features and has not been approved for production. Details and prerequisites are in [docs/build.md](docs/build.md).
+
+The files under `src/foundation` are an overlay, not a standalone Chromium checkout. There is no supported consumer integration or staged upgrade mechanism yet. Do not use upstream `tools/import-upstream.sh` as an update mechanism: it rewrites Git history and removes the source tree. The full third-party license inventory and notices are outstanding; upstream licenses must accompany any distribution.
