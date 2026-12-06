@@ -164,6 +164,9 @@ def main():
         empty_dir.mkdir()
         empty_file = pathlib.Path(directory) / "empty.pem"
         empty_file.write_text("")
+        trusted_dir = pathlib.Path(directory) / "trusted-certs"
+        trusted_dir.mkdir()
+        (trusted_dir / "test-ca.pem").write_bytes(cert.read_bytes())
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
@@ -184,6 +187,15 @@ def main():
                          "SSL_CERT_DIR": str(empty_dir)})
                 if not marker.exists():
                     raise SystemExit("HTTPS response was not delivered incrementally")
+                marker.unlink()
+                subprocess.run(
+                    [sys.argv[1], f"https://127.0.0.1:{server.server_port}/",
+                     str(marker)], timeout=20, check=True,
+                    env={**os.environ, "SSL_CERT_FILE": str(empty_file),
+                         "SSL_CERT_DIR": str(trusted_dir)})
+                if not marker.exists():
+                    raise SystemExit("HTTPS response with SSL_CERT_DIR trust was not delivered")
+                marker.unlink()
                 subprocess.run(
                     [sys.argv[1], f"https://127.0.0.1:{server.server_port}/",
                      str(marker), "post"], timeout=20, check=True,
@@ -215,6 +227,7 @@ def main():
     print("Plain HTTP proxy received an absolute-form GET")
     print("HTTP/2 negotiated via ALPN and returned a response")
     print("Self-signed HTTPS certificate was rejected without trust and accepted with explicit trust")
+    print("SSL_CERT_DIR certificate trust was honored")
     print("HTTPS JSON POST and headers verified")
     print("HTTP chunked SSE body arrived before server completed the response")
 

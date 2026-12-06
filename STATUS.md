@@ -8,7 +8,7 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - Upstream `src/build.sh` uses GN/Ninja, Clang, system libraries by default, and builds `naive`. It sets `disable_file_support=true`, `use_nss_certs=false`, `enable_backup_ref_ptr_support=false` and `enable_dangling_raw_ptr_checks=false`; their suitability for Foundation is unresolved.
 - Upstream `tools/import-upstream.sh` rewrites history and deletes `src`; it must not be used as the update mechanism here.
 - Source archive provenance is not independently signed; host executables and OS package dependencies remain incompletely pinned. Full acceptance coverage and the complete downstream patch inventory remain pending.
-- `FilePathWatcher`'s common implementation is gated on `use_blink` in `src/base/BUILD.gn`; enabling its Linux implementation independently requires investigation and a clean build, rather than assuming the source listing makes it usable.
+- `FilePathWatcher`'s common implementation was gated on `use_blink`; Foundation patch `build/0003` enables the Linux implementation without Blink. Clean Debug/Release builds and Linux watcher tests pass.
 - Upstream `80305a0dcc` and `e78d109a1d` force tunneling in ordinary client sockets. Foundation patch `network/0001` restores conditional tunneling; the local HTTP/1 proxy fixture verifies the ordinary request path. See `docs/upstream-patches.md` for scope and untested HTTPS-proxy/WebSocket cases.
 
 ## Phase 0 build attempt (2026-12-06 UTC)
@@ -147,3 +147,9 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 
 - Re-ran the staged updater against the exact pinned release after adding sysroot metadata handling. The first attempt hit an HTTP 503 before candidate creation; on retry, both Debug/Release builds, all local tests and both GN dependency audits passed. The successful report is `work/foundation-update-sysroot-retry1/UPDATE_REPORT.md`; the updater does not replace the active worktree. This verifies the updater on the pinned version only, not a different release.
 - Created a fresh extracted snapshot from that staged source, including the downloaded and checksum-verified Debian sysroot. It has 53,280 manifest entries. Clean Debug and Release snapshot builds, GN checks, all local tests and snapshot hash verification passed. See `docs/extraction.md` for timings, sizes and limitations.
+
+## Unix certificate-directory trust fixture (2026-12-06 UTC)
+
+- Extended the deterministic TLS fixture to place the test trust anchor in `SSL_CERT_DIR` while `SSL_CERT_FILE` points to an empty file. The request succeeds only through the directory trust path; the no-trust rejection and file-based trust cases remain covered.
+- Debug and Release runtime suites passed against the staged sysroot build. A new extracted snapshot containing the updated fixture passed source-manifest verification, clean Debug and Release builds, `gn check`, and the full test suite. Results and measured build sizes are in `docs/extraction.md`.
+- This validates the Unix directory loading path for one PEM certificate. It does not verify system bundle precedence, hash-named OpenSSL directories, public CA interoperability or revocation behavior.
