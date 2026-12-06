@@ -15,3 +15,5 @@ Initial review risks: the upstream build disables file support and two memory-sa
 | 4f502fdb8e, 6296dc59ff | HTTP/2 and HTTP/3 CONNECT fast open | Pending; assess dependencies and isolate if needed |
 
 These are search leads from commit subjects, not a comprehensive patch inventory or completed security audit.
+
+The description of `80305a0dcc` explicitly warns that forcing CONNECT breaks regular HTTP client sockets through HTTP/1 proxies. `e78d109a1d` later modifies the same behavior and `client_socket_pool.cc`; any change must examine both commits and their dependencies. Direct connections and ordinary HTTP proxy behavior both need independent tests.
