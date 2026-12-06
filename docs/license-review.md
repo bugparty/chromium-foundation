@@ -13,6 +13,7 @@ Status 2026-12-06: the engineering evidence below is gathered. **No lawyer or ot
 ## Questions for counsel
 
 1. Binaries link the glibc shared libraries dynamically (replaceable on the host) but statically include `Scrt1.o`, `crti.o`, `crtn.o` and `libc_nonshared.a`. Is shipping them without the glibc source, and with only Debian's copyright file, enough under LGPL-2.1+? The embedded copyright file does not discuss these start-up files.
+   **Answer (project owner, 2026-12-06): sufficient.** The owner's reasoning is that everything involved is open source. This is the owner's decision, not a legal opinion.
 2. `crtbeginS.o`, `crtendS.o` and `libgcc_s.so.1` come from GCC but the program is compiled by Clang. Does the GCC Runtime Library Exception 3.1 cover that ("Eligible Compilation Process"), or must the GPL-3.0 terms be met?
 3. If the extracted snapshot, with its 640-package sysroot, is ever redistributed, what is required for the packages not linked into binaries (source offers for GPL parts, the three missing copyright files)? The alternative recorded in the project plan is to not redistribute the sysroot and fetch it from Chromium storage at bootstrap.
 4. Which of the 36 listed components are actually compiled into which artifact, and does the notice file need to be trimmed or split per artifact?
