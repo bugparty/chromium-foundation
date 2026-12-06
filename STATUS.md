@@ -1,13 +1,13 @@
 # Status
 
-Project is at phase 0. No foundation implementation or successful baseline build has yet been established.
+Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation smoke and preliminary base I/O tests; the SDK is not complete.
 
 - Initial reference checkout: `references/naiveproxy` at master, deliberately preserved.
 - Candidate release: v154.0.8037.49-5, commit d04efe1ea4477c2db24a7d0e2f068b3bee931e45, verified against the remote tag and GitHub release.
 - Host: Fedora Linux 44, Linux x86-64, 24 logical CPUs; initial available workspace space approximately 137 GiB.
 - Upstream `src/build.sh` uses GN/Ninja, Clang, system libraries by default, and builds `naive`. It sets `disable_file_support=true`, `use_nss_certs=false`, `enable_backup_ref_ptr_support=false` and `enable_dangling_raw_ptr_checks=false`; their suitability for Foundation is unresolved.
 - Upstream `tools/import-upstream.sh` rewrites history and deletes `src`; it must not be used as the update mechanism here.
-- Source archive checksum, fully pinned host sysroot/dependencies, baseline build, tests, patch inventory and measurements: pending.
+- Source archive checksum, fully pinned host sysroot/dependencies, complete test coverage, patch inventory and measurements remain pending.
 - `FilePathWatcher`'s common implementation is gated on `use_blink` in `src/base/BUILD.gn`; enabling its Linux implementation independently requires investigation and a clean build, rather than assuming the source listing makes it usable.
 - The pinned upstream `80305a0dcc` commit explicitly says forced tunneling breaks ordinary HTTP client sockets through HTTP/1 proxies; a later commit also changes this code. No changes have yet been made.
 
@@ -29,3 +29,10 @@ Project is at phase 0. No foundation implementation or successful baseline build
 - Smoke verifies construction of a URLRequestContext configured for direct connections, URL parsing, a SHA-256 byte, ThreadPool task/reply, RunLoop, and ThreadPool shutdown. No request is issued; networking, certificate validation, JSON, filesystem and process requirements remain untested. Runtime and shutdown are only verified for this simple smoke.
 - First run failed with SIGILL inside `ConfiguredProxyResolutionService` during default context construction. The backtrace identified the default proxy service path; supplying the native explicit direct proxy service and NetLog resolved this smoke failure. The root cause has not been fully investigated and system-proxy behavior remains unverified.
 - The smoke inherits upstream Release flags, including disabled safety options and the unpinned system environment. The produced smoke executable is 12,057,744 bytes as built. Do not treat it as a release-ready or stripped SDK artifact.
+
+## Debug dependency repair and bootstrap (2026-12-06 UTC)
+
+- `patches/build/0002-gate-device-bound-key-dependency.patch` makes `//net` depend on `//components/unexportable_keys` only when device-bound sessions are enabled, matching the existing source guard. With the feature disabled, the pinned tree built the Debug Foundation smoke and upstream `naive`; upstream HTTP and HTTPS proxy smoke tests each passed 30/30. Enabling device-bound sessions is not validated; the reduced crypto target still lacks its implementation dependencies.
+- `tools/bootstrap.sh` imported the pinned local Git commit into a new staged worktree and verified the downloaded Clang archive against the SHA-256 in pinned Chromium `DEPS`. GN is downloaded by pinned CIPD Git revision, but its archive has not been independently checksum-verified. Host system libraries and sysroot remain unpinned. The bootstrap refuses to overwrite an existing destination and retains failed stages and archives.
+- A clean Debug build compiled and linked the Foundation smoke, but its wrapper exited 2 because the build script was edited while that very process was running, resulting in `unexpected EOF while looking for matching quote`. After updating the staged overlay and rerunning the final script, Debug `gn gen`, `gn check`, both Foundation executables and `tools/test.sh debug` passed. The rerun was incremental, not a clean build of the newly added base I/O target.
+- `base_io_test` exercises RFC JSON parsing, serialization, nested values, UTF-8 and invalid input, plus temp directory, file reading/writing, bounded reads, enumeration, file length and memory mapping. It is a standalone CHECK-based test, not GoogleTest. Filesystem watchers, important file writer, process handling, networking and the remaining runtime requirements are not covered.

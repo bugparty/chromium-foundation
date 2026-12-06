@@ -1,0 +1,20 @@
+diff --git a/src/net/BUILD.gn b/src/net/BUILD.gn
+index 9a3d318f09..b4e87373dc 100644
+--- a/src/net/BUILD.gn
++++ b/src/net/BUILD.gn
+@@ -1209,7 +1209,6 @@ component("net") {
+     ":cronet_buildflags",
+     ":net_deps",
+     "//components/network_time/time_tracker",
+-    "//components/unexportable_keys",
+     "//net/http:transport_security_state_generated_files",
+     "//third_party/simdutf",
+   ]
+@@ -1281,6 +1280,7 @@ component("net") {
+   }
+ 
+   if (enable_device_bound_sessions) {
++    deps += [ "//components/unexportable_keys" ]
+     sources += [
+       "device_bound_sessions/cookie_access_check_params.h",
+       "device_bound_sessions/cookie_craving.cc",
