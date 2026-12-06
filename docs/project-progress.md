@@ -49,7 +49,7 @@ Updated: 2026-12-06. This page summarizes what is already implemented, what has 
 ### P1 — Complete required behavior and reproducibility evidence
 
 - [x] Add Structured Headers conformance tests for the retained C++ implementation. IETF corpus run in Release (1,545 pass); 3 accepted-but-invalid inputs are recorded as known deviations (bad base64 char, whitespace-only byte sequence, `1.`); date/display-string types are not in the retained version and are skipped. See `STATUS.md`.
-- [ ] Expand process tests for descendant cleanup/containment, large stdout and stderr, descriptor/resource failures and timeout races; document limits if a safe general solution is out of scope.
+- [x] Expand process tests for descendant cleanup/containment, large stdout and stderr, descriptor/resource failures and timeout races; document limits if a safe general solution is out of scope. Done in Release with `process_edge_test`. Documented limits: a `setsid()` descendant escapes the timeout kill (asserted by the test); a missing working directory aborts the child with SIGABRT instead of reporting an error. Debug not run.
 - [ ] Expand network lifecycle tests for cancellation and timeout edge cases, concurrent streams and connection reuse; keep HTTP/3 optional and documented.
 - [ ] Run sanitizer configurations where supported and record exact configurations/results.
 - [ ] Validate updater failure atomicity and run it against a different candidate release in staging. Keep the active tree untouched unless every gate passes.
