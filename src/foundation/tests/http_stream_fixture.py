@@ -152,21 +152,67 @@ def main():
             finally:
                 proxy.shutdown()
                 thread.join()
-        cert = pathlib.Path(directory) / "cert.pem"
-        key = pathlib.Path(directory) / "key.pem"
-        subprocess.run(
-            ["openssl", "req", "-new", "-x509", "-newkey", "ec",
-             "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
-             "-keyout", str(key), "-out", str(cert), "-days", "1",
-             "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1"],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        root_key = pathlib.Path(directory) / "root.key"
+        root_csr = pathlib.Path(directory) / "root.csr"
+        root_cert = pathlib.Path(directory) / "root.pem"
+        root_ext = pathlib.Path(directory) / "root.ext"
+        root_ext.write_text(
+            "basicConstraints=critical,CA:TRUE\n"
+            "keyUsage=critical,keyCertSign,cRLSign\n"
+            "subjectKeyIdentifier=hash\n")
+        intermediate_key = pathlib.Path(directory) / "intermediate.key"
+        intermediate_csr = pathlib.Path(directory) / "intermediate.csr"
+        intermediate_cert = pathlib.Path(directory) / "intermediate.pem"
+        intermediate_ext = pathlib.Path(directory) / "intermediate.ext"
+        intermediate_ext.write_text(
+            "basicConstraints=critical,CA:TRUE,pathlen:0\n"
+            "keyUsage=critical,keyCertSign,cRLSign\n"
+            "subjectKeyIdentifier=hash\n"
+            "authorityKeyIdentifier=keyid,issuer\n")
+        key = pathlib.Path(directory) / "server.key"
+        server_csr = pathlib.Path(directory) / "server.csr"
+        cert = pathlib.Path(directory) / "server-chain.pem"
+        server_ext = pathlib.Path(directory) / "server.ext"
+        server_ext.write_text(
+            "basicConstraints=critical,CA:FALSE\n"
+            "keyUsage=critical,digitalSignature,keyEncipherment\n"
+            "extendedKeyUsage=serverAuth\n"
+            "subjectAltName=IP:127.0.0.1\n"
+            "subjectKeyIdentifier=hash\n"
+            "authorityKeyIdentifier=keyid,issuer\n")
+
+        def run_openssl(*args):
+            subprocess.run(["openssl", *map(str, args)], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def new_key_and_csr(key_path, csr_path, common_name):
+            run_openssl("req", "-new", "-newkey", "ec", "-pkeyopt",
+                        "ec_paramgen_curve:prime256v1", "-nodes", "-keyout",
+                        key_path, "-out", csr_path, "-subj", f"/CN={common_name}")
+
+        new_key_and_csr(root_key, root_csr, "Foundation Test Root")
+        run_openssl("x509", "-req", "-in", root_csr, "-signkey", root_key,
+                    "-out", root_cert, "-days", "1", "-extfile", root_ext)
+        new_key_and_csr(intermediate_key, intermediate_csr,
+                        "Foundation Test Intermediate")
+        run_openssl("x509", "-req", "-in", intermediate_csr, "-CA", root_cert,
+                    "-CAkey", root_key, "-CAcreateserial", "-out", intermediate_cert,
+                    "-days", "1", "-extfile", intermediate_ext)
+        new_key_and_csr(key, server_csr, "localhost")
+        leaf_cert = pathlib.Path(directory) / "server.pem"
+        run_openssl("x509", "-req", "-in", server_csr, "-CA", intermediate_cert,
+                    "-CAkey", intermediate_key, "-CAcreateserial", "-out", leaf_cert,
+                    "-days", "1", "-extfile", server_ext)
+        cert.write_bytes(leaf_cert.read_bytes() + intermediate_cert.read_bytes())
+        run_openssl("verify", "-CAfile", root_cert, "-untrusted", intermediate_cert,
+                    leaf_cert)
         empty_dir = pathlib.Path(directory) / "empty-certs"
         empty_dir.mkdir()
         empty_file = pathlib.Path(directory) / "empty.pem"
         empty_file.write_text("")
         trusted_dir = pathlib.Path(directory) / "trusted-certs"
         trusted_dir.mkdir()
-        (trusted_dir / "test-ca.pem").write_bytes(cert.read_bytes())
+        (trusted_dir / "test-ca.pem").write_bytes(root_cert.read_bytes())
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(cert, key)
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
@@ -183,7 +229,7 @@ def main():
                 subprocess.run(
                     [sys.argv[1], f"https://127.0.0.1:{server.server_port}/",
                      str(marker)], timeout=20, check=True,
-                    env={**os.environ, "SSL_CERT_FILE": str(cert),
+                    env={**os.environ, "SSL_CERT_FILE": str(root_cert),
                          "SSL_CERT_DIR": str(empty_dir)})
                 if not marker.exists():
                     raise SystemExit("HTTPS response was not delivered incrementally")
@@ -199,7 +245,7 @@ def main():
                 subprocess.run(
                     [sys.argv[1], f"https://127.0.0.1:{server.server_port}/",
                      str(marker), "post"], timeout=20, check=True,
-                    env={**os.environ, "SSL_CERT_FILE": str(cert),
+                    env={**os.environ, "SSL_CERT_FILE": str(root_cert),
                          "SSL_CERT_DIR": str(empty_dir)})
             finally:
                 server.shutdown()
@@ -216,7 +262,7 @@ def main():
                   subprocess.run(
                       [sys.argv[1], f"https://127.0.0.1:{listener.getsockname()[1]}/",
                        str(marker), "h2-cancel" if cancel else "h2"], timeout=20, check=True,
-                      env={**os.environ, "SSL_CERT_FILE": str(cert),
+                    env={**os.environ, "SSL_CERT_FILE": str(root_cert),
                            "SSL_CERT_DIR": str(empty_dir)})
               finally:
                   thread.join(timeout=20)

@@ -153,3 +153,9 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - Extended the deterministic TLS fixture to place the test trust anchor in `SSL_CERT_DIR` while `SSL_CERT_FILE` points to an empty file. The request succeeds only through the directory trust path; the no-trust rejection and file-based trust cases remain covered.
 - Debug and Release runtime suites passed against the staged sysroot build. A new extracted snapshot containing the updated fixture passed source-manifest verification, clean Debug and Release builds, `gn check`, and the full test suite. Results and measured build sizes are in `docs/extraction.md`.
 - This validates the Unix directory loading path for one PEM certificate. It does not verify system bundle precedence, hash-named OpenSSL directories, public CA interoperability or revocation behavior.
+
+## Certificate-chain validation fixture (2026-12-06 UTC)
+
+- Replaced the single self-signed server test with a generated root CA, intermediate CA and SAN-bearing server certificate. OpenSSL validates the chain before the Foundation request; Foundation rejects the chain without its root and accepts it when that root is loaded from either `SSL_CERT_FILE` or `SSL_CERT_DIR`.
+- The updated fixture passed against Debug and Release binaries and in a fresh extracted sysroot snapshot. Clean Debug/Release builds, all tests, `gn check` and manifest verification passed. Timings are in `docs/extraction.md`.
+- This is local PKI path-building evidence. Public CA interoperability, certificate revocation, AIA fetching, policy constraints, and the full upstream blocklist remain outside the tested cases.
