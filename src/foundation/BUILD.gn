@@ -10,3 +10,9 @@ executable("foundation_smoke_test") {
     "//url",
   ]
 }
+
+executable("base_io_test") {
+  testonly = true
+  sources = [ "tests/base_io_test.cc" ]
+  deps = [ "//base" ]
+}
