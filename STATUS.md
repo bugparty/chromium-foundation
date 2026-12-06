@@ -10,3 +10,11 @@ Project is at phase 0. No foundation implementation or successful baseline build
 - Source archive checksum, fully pinned host sysroot/dependencies, baseline build, tests, patch inventory and measurements: pending.
 - `FilePathWatcher`'s common implementation is gated on `use_blink` in `src/base/BUILD.gn`; enabling its Linux implementation independently requires investigation and a clean build, rather than assuming the source listing makes it usable.
 - The pinned upstream `80305a0dcc` commit explicitly says forced tunneling breaks ordinary HTTP client sockets through HTTP/1 proxies; a later commit also changes this code. No changes have yet been made.
+
+## Phase 0 build attempt (2026-12-06 UTC)
+
+- Tool acquisition: from the pinned detached worktree, `cd src && ./get-clang.sh` exited 0 in 34.49 s. Its upstream script streams the Clang archive directly into tar and does not verify the published DEPS SHA-256; downloaded archive identity has not been independently verified. It also downloaded GN and the Linux PGO profile. The declared Clang archive digest in `UPSTREAM.lock` comes from pinned `src/DEPS`, not from a locally verified archive.
+- Command: `cd work/naiveproxy-baseline/src && /usr/bin/time -v ./build.sh debug`.
+- Result: failed after 1:15.63 at link of `libcomponents_unexportable_keys.so`: `ld.lld: error: undefined symbol: crypto::GetSoftwareUnsecureUnexportableKeyProvider()` and `ld.lld: error: undefined symbol: crypto::GetUnexportableKeyProvider(crypto::UnexportableKeyProvider::Config)`.
+- Suspected cause: `//components/unexportable_keys` calls both functions, but the pinned `//crypto` target does not list their implementations, `unexportable_key.cc` and `unexportable_key_software_unsecure.cc`. This is an observed target discrepancy, not yet a verified complete fix. No upstream files were modified.
+- Workaround being investigated: upstream default non-component Release build; it may eliminate unused code but cannot establish Debug support. Upstream tests cannot run until an executable links. Exact output: ignored local `baseline-build.log`.
