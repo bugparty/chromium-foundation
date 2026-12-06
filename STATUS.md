@@ -43,7 +43,7 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 
 - A separate, initially empty `out/DebugClean` was generated with the final Debug GN arguments. `gn check` passed for the two then-existing Foundation targets, and a clean Ninja build plus both executables passed; Ninja took 2:09.05. This did not include the subsequently added streaming test.
 - Added a native `net::URLRequest` GET integration test and a local Python HTTP/1.1 chunked SSE fixture. The server sends an initial partial SSE line and waits for the client to create an acknowledgement before sending the rest and closing the body. The test checks status, content type, aggregate bytes and a UTF-8 character sent in separate HTTP chunks. Debug and Release builds and tests passed. The operating system may coalesce those chunks: this is a byte-stream and incremental-delivery test, not a standalone SSE parser or proof of every possible UTF-8 boundary. The streaming target was compiled incrementally in both configurations.
-- HTTP/2, HTTP/3, request cancellation and timeouts, connection reuse, concurrent requests and the wider process/filesystem requirements remain unvalidated. No TLS verification has been disabled by these tests.
+- At this point HTTP/2, HTTP/3, request cancellation and timeouts, connection reuse, concurrent requests and the wider process/filesystem requirements remained unvalidated; later sections record HTTP/2 progress. No TLS verification has been disabled by these tests.
 
 ## Local HTTPS trust and POST (2026-12-06 UTC)
 
@@ -62,3 +62,8 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - A freshly bootstrapped worktree applied all three patches and built and ran the then-current six-target Debug suite from an empty output directory. A subsequent clean Release attempt was correctly rejected by the overlay consistency check because the HTTP/2 test had been edited after bootstrap. The updated overlay is being validated separately; the aborted Release attempt did not compile.
 - A minimal local TLS HTTP/2 server and `net::URLRequest` client validated ALPN h2 negotiation, a single stream and response in Debug and Release incremental builds. It uses a static HPACK response and does not check connection reuse, concurrent streams or full HTTP/2 protocol behavior.
 - `tools/audit-deps.py` traverses GN JSON dependencies and inspects source paths in the Foundation smoke closure. On the current generated builds it found 628 Debug and 613 Release targets and no `//net:naive` target or `//net/tools/naive/` source. This is a graph-level check; it is neither a linked-symbol audit nor an extraction inventory.
+
+## Ordinary HTTP proxy behavior (2026-12-06 UTC)
+
+- Before the Foundation network patch, a deterministic local HTTP proxy observed a CONNECT for an ordinary HTTP GET and the URLRequest failed with `-111` (`foundation-proxy-before-confirm.log`). After restoring Chromium's `is_for_websockets_` condition in `client_socket_pool.cc`, the proxy saw the expected absolute-form GET, and the full current tests passed in Debug and Release incremental builds. This deliberately changes NaïveProxy's raw socket tunneling semantics; HTTPS via proxy, WebSocket proxying and upstream proxy application behavior after the change remain untested.
+- A new bootstrap incorporating the patch and clean Debug/Release builds is in progress. The prior three-patch bootstrap completed clean Debug and Release builds; the HTTP/2 target was an incremental addition to Debug and part of the clean Release build.

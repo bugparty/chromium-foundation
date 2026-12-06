@@ -32,9 +32,9 @@
 
 class StreamDelegate final : public net::URLRequest::Delegate {
  public:
-  StreamDelegate(base::FilePath marker, bool reject_bad_cert, bool post, bool http2,
+  StreamDelegate(base::FilePath marker, bool reject_bad_cert, bool post, bool http2, bool proxy,
                  base::OnceClosure quit)
-      : marker_(std::move(marker)), reject_bad_cert_(reject_bad_cert), post_(post), http2_(http2), quit_(std::move(quit)),
+      : marker_(std::move(marker)), reject_bad_cert_(reject_bad_cert), post_(post), http2_(http2), proxy_(proxy), quit_(std::move(quit)),
         buffer_(base::MakeRefCounted<net::IOBufferWithSize>(1024)) {}
 
   void OnSSLCertificateError(net::URLRequest* request, int error,
@@ -51,7 +51,7 @@ class StreamDelegate final : public net::URLRequest::Delegate {
     CHECK_EQ(error, net::OK);
     CHECK_EQ(request->GetResponseCode(), post_ ? 201 : 200);
     CHECK(request->response_headers()->GetNormalizedHeader("content-type") ==
-          ((post_ || http2_) ? "application/json" : "text/event-stream"));
+          ((post_ || http2_ || proxy_) ? "application/json" : "text/event-stream"));
     if (http2_) CHECK(request->was_fetched_via_spdy());
     Read(request);
   }
@@ -88,6 +88,7 @@ class StreamDelegate final : public net::URLRequest::Delegate {
   bool reject_bad_cert_;
   bool post_;
   bool http2_;
+  bool proxy_;
   bool saw_bad_cert_ = false;
   base::OnceClosure quit_;
   scoped_refptr<net::IOBufferWithSize> buffer_;
@@ -100,21 +101,29 @@ int main(int argc, char** argv) {
   base::CommandLine::Init(argc, argv);
   const auto& args = base::CommandLine::ForCurrentProcess()->GetArgs();
   CHECK(args.size() == 2u || (args.size() == 3u &&
-      (args[2] == "reject-bad-cert" || args[2] == "post" || args[2] == "h2")));
+      (args[2] == "reject-bad-cert" || args[2] == "post" || args[2] == "h2")) ||
+      (args.size() == 4u && args[2] == "proxy"));
   bool reject_bad_cert = args.size() == 3u && args[2] == "reject-bad-cert";
   bool post = args.size() == 3u && args[2] == "post";
   bool http2 = args.size() == 3u && args[2] == "h2";
+  bool proxy = args.size() == 4u;
   base::FeatureList::InitInstance("", "");
   base::SingleThreadTaskExecutor executor(base::MessagePumpType::IO);
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams("foundation-http-test");
   {
     net::URLRequestContextBuilder builder;
     builder.set_net_log(net::NetLog::Get());
-    builder.set_proxy_resolution_service(
-        net::ConfiguredProxyResolutionService::CreateDirect());
+    if (proxy) {
+      builder.set_proxy_resolution_service(
+          net::ConfiguredProxyResolutionService::CreateFixedForTest(
+              args[3], net::DefineNetworkTrafficAnnotation("foundation_proxy_test", "")));
+    } else {
+      builder.set_proxy_resolution_service(
+          net::ConfiguredProxyResolutionService::CreateDirect());
+    }
     auto context = builder.Build();
     base::RunLoop loop;
-    StreamDelegate delegate(base::FilePath(args[1]), reject_bad_cert, post, http2,
+    StreamDelegate delegate(base::FilePath(args[1]), reject_bad_cert, post, http2, proxy,
                             loop.QuitClosure());
     auto request = context->CreateRequest(
         GURL(args[0]), net::DEFAULT_PRIORITY, &delegate,
@@ -134,7 +143,7 @@ int main(int argc, char** argv) {
     if (reject_bad_cert) {
       CHECK(delegate.saw_bad_cert());
       CHECK(delegate.body().empty());
-    } else if (post || http2) {
+    } else if (post || http2 || proxy) {
       CHECK_EQ(delegate.body(), R"({"received":true})");
     } else {
       CHECK_EQ(delegate.body(), "data: 雪\n\ndata: done\n\n");

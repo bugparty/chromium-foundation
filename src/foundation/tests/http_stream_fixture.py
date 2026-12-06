@@ -70,6 +70,14 @@ def main():
             protocol_version = "HTTP/1.1"
 
             def do_GET(self):
+                if self.path == "http://foundation.invalid/proxy-test":
+                    body = b'{"received":true}'
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Transfer-Encoding", "chunked")
@@ -89,6 +97,10 @@ def main():
                     chunk(data)
                 self.wfile.write(b"0\r\n\r\n")
                 self.wfile.flush()
+
+            def do_CONNECT(self):
+                print("Proxy received CONNECT", flush=True)
+                self.send_error(501)
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", "0"))
@@ -120,6 +132,16 @@ def main():
                     raise SystemExit(result.returncode or 1)
             finally:
                 server.shutdown()
+                thread.join()
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as proxy:
+            thread = threading.Thread(target=proxy.serve_forever, daemon=True)
+            thread.start()
+            try:
+                subprocess.run(
+                    [sys.argv[1], "http://foundation.invalid/proxy-test", str(marker),
+                     "proxy", f"127.0.0.1:{proxy.server_port}"], timeout=20, check=True)
+            finally:
+                proxy.shutdown()
                 thread.join()
         cert = pathlib.Path(directory) / "cert.pem"
         key = pathlib.Path(directory) / "key.pem"
@@ -180,6 +202,7 @@ def main():
                 raise RuntimeError("HTTP/2 server did not finish")
             if not failures.empty():
                 raise failures.get()
+    print("Plain HTTP proxy received an absolute-form GET")
     print("HTTP/2 negotiated via ALPN and returned a response")
     print("Self-signed HTTPS certificate was rejected without trust and accepted with explicit trust")
     print("HTTPS JSON POST and headers verified")
