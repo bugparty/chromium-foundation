@@ -159,3 +159,8 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - Replaced the single self-signed server test with a generated root CA, intermediate CA and SAN-bearing server certificate. OpenSSL validates the chain before the Foundation request; Foundation rejects the chain without its root and accepts it when that root is loaded from either `SSL_CERT_FILE` or `SSL_CERT_DIR`.
 - The updated fixture passed against Debug and Release binaries and in a fresh extracted sysroot snapshot. Clean Debug/Release builds, all tests, `gn check` and manifest verification passed. Timings are in `docs/extraction.md`.
 - This is local PKI path-building evidence. Public CA interoperability, certificate revocation, AIA fetching, policy constraints, and the full upstream blocklist remain outside the tested cases.
+
+## GN consumer integration instructions
+
+- Added `docs/architecture.md` with a concrete Chromium-root GN target example, pinned build requirements, root target inclusion, Chromium runtime initialization order, and context/task shutdown lifetime guidance.
+- This documents source-tree integration only. A foreign GN root cannot import Chromium as an ordinary library; the app target must be added to the Chromium GN root or to a maintained overlay. No portable binary SDK or external GN wrapper target exists.
