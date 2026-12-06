@@ -14,7 +14,7 @@ With the pinned NaïveProxy checkout at `references/naiveproxy`:
 ./tools/test.sh release
 ```
 
-The scripts use versions in `UPSTREAM.lock`, keep working sources under `work/foundation`, verify downloaded Clang bytes against the digest in pinned upstream DEPS, and refuse to overwrite an existing worktree. GN's local SHA-256 pin is not an upstream signature, and the current build uses system dependencies instead of a pinned sysroot. See [build instructions](docs/build.md).
+The scripts use versions in `UPSTREAM.lock`, keep working sources under `work/foundation`, verify downloaded Clang bytes against the digest in pinned upstream DEPS, and refuse to overwrite an existing worktree. GN's local SHA-256 pin is not an upstream signature, and the build pins Chromium's Bullseye amd64 target sysroot while still relying on host build tools and OS packages. See [build instructions](docs/build.md).
 
 ## Experimental source snapshot
 

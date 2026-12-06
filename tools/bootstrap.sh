@@ -11,7 +11,9 @@ gn_revision=$(python3 "$root/tools/lock-value.py" "$lock" gn_revision)
 gn_sha=$(python3 "$root/tools/lock-value.py" "$lock" gn_linux_x64_sha256)
 chromium_commit=$(python3 "$root/tools/lock-value.py" "$lock" chromium_git_commit)
 hsts_sha=$(python3 "$root/tools/lock-value.py" "$lock" hsts_preload_sha256)
-[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $gn_sha =~ ^[a-f0-9]{64}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
+sysroot_arch=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_arch)
+sysroot_sha=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_sha256)
+[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $gn_sha =~ ^[a-f0-9]{64}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $sysroot_sha =~ ^[a-f0-9]{64}$ && $sysroot_arch == amd64 && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
 for cmd in git curl sha256sum tar unzip python3 ninja pkg-config diff base64; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
@@ -59,6 +61,16 @@ printf '%s  %s\n' "$gn_sha" "$staging/gn.zip" | sha256sum --check -
 mkdir -p gn/out
 unzip -q "$staging/gn.zip" -d gn/out
 ./gn/out/gn --version
+# The pinned Chromium revision supplies both the sysroot archive digest and
+# upstream installer. Verify the lock agrees before downloading/extracting it.
+python3 - "$sysroot_sha" <<'PY'
+import json, sys
+with open("build/linux/sysroot_scripts/sysroots.json") as stream:
+    actual = json.load(stream)["bullseye_amd64"]["Sha256Sum"]
+if actual != sys.argv[1]:
+    raise SystemExit(f"Pinned sysroot digest mismatch: {actual}")
+PY
+python3 build/linux/sysroot_scripts/install-sysroot.py --arch="$sysroot_arch"
 # Rename is atomic on the same filesystem and never replaces an existing tree.
 [[ ! -e $destination ]] || { echo "Destination appeared: $destination" >&2; exit 1; }
 mv -T --no-clobber "$staging/tree" "$destination"

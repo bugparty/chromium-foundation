@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check pinned tracked source edits, Foundation overlay, and restored inputs."""
 import hashlib
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -59,7 +60,12 @@ def main():
     actual = hashlib.sha256((TREE / "src/net/http/transport_security_state_static.json").read_bytes()).hexdigest()
     if actual != expected:
         raise SystemExit("HSTS input digest mismatch")
-    print("Pinned source, tracked patches, Foundation overlay, selected licenses and HSTS input match")
+    sysroot_pin = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
+                                           str(ROOT / "UPSTREAM.lock"), "linux_sysroot_sha256"], text=True).strip()
+    sysroots = json.loads((TREE / "src/build/linux/sysroot_scripts/sysroots.json").read_text())
+    if sysroots["bullseye_amd64"]["Sha256Sum"] != sysroot_pin:
+        raise SystemExit("Linux sysroot digest differs from UPSTREAM.lock")
+    print("Pinned source, tracked patches, Foundation overlay, selected licenses, HSTS and Linux sysroot match")
     print("Untracked files and downloaded toolchain bytes are not comprehensively verified by this check")
 
 
