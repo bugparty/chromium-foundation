@@ -25,15 +25,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Free disk space
+      - name: Prepare machine (disk cleanup runs in the background while packages install)
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
-          df -h /
-
-      - name: Install prerequisites
-        run: |
+          # Deleting the preinstalled toolchains takes minutes; do it alongside apt.
+          ( sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL ) &
+          cleanup=$!
           sudo apt-get update
           sudo apt-get install -y ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
+          wait "$cleanup"
+          df -h /
 
       - name: Bootstrap, build and test (Debug and Release)
         run: |
