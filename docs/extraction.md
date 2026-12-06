@@ -21,6 +21,8 @@ FOUNDATION_WORKTREE="$PWD/work/foundation-extracted" \
   work/foundation-extracted/tools/test.sh release
 ```
 
+For faster incremental rebuilds, prefix either `extracted-build.sh` call with `FOUNDATION_CCACHE=1`. This uses the host's ccache and is disabled by default; clean acceptance builds remain uncached.
+
 The extraction manifest records hashes for copied inputs and symlink targets. It detects accidental changes against that local manifest; it is not signed and does not establish provenance against a hostile edit to both files and manifest. `verify-source.py` separately validates tracked patches and selected restored inputs, pinned tool licenses and the generated `THIRD_PARTY_NOTICES` draft before extraction. Build outputs are excluded from the source snapshot and generated on first build.
 
 ## Latest clean-snapshot validation

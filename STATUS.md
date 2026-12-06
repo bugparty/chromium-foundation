@@ -165,6 +165,11 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - Added `docs/architecture.md` with a concrete Chromium-root GN target example, pinned build requirements, root target inclusion, Chromium runtime initialization order, and context/task shutdown lifetime guidance.
 - This documents source-tree integration only. A foreign GN root cannot import Chromium as an ordinary library; the app target must be added to the Chromium GN root or to a maintained overlay. No portable binary SDK or external GN wrapper target exists.
 
+## Optional ccache developer builds
+
+- Added `FOUNDATION_CCACHE=1` to `tools/build.sh` and `tools/extracted-build.sh`; GN uses its supported `cc_wrapper="ccache"`. Default remains uncached, and ccache is an unpinned host utility.
+- On this host ccache 4.12.3 had a 5 GiB limit and 3.1 GiB in use before the experiment. The first ccache Debug build and full suite passed in 2:08.66 but was cold for this compiler command set. A subsequent rebuild after cleaning generated Ninja outputs added 2,707 cache hits with no increase in misses, and the rebuilt smoke executable passed. This supports incremental use; it is not a clean-build speed comparison or an acceptance measurement.
+
 ## Third-party notice draft generation
 
 - Added pinned source URLs and SHA-256 values for the LLVM/Clang and GN license texts, fetched from their exact locked revisions. Bootstrap verifies these texts and regenerates the root `THIRD_PARTY_NOTICES` from the retained source tree; staged updates fetch the matching candidate texts and write candidate notices. Source verification reproduces and compares the notice draft.

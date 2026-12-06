@@ -12,10 +12,20 @@ cd "$tree/src"
 commit=$(python3 "$root/tools/lock-value.py" "$root/UPSTREAM.lock" naiveproxy_commit)
 [[ $commit =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid pinned commit" >&2; exit 1; }
 [[ $(git -C "$tree" rev-parse HEAD) == "$commit" ]] || { echo 'Unexpected upstream revision' >&2; exit 1; }
+cc_wrapper=
+case ${FOUNDATION_CCACHE:-0} in
+  0) ;;
+  1)
+    command -v ccache >/dev/null || { echo 'FOUNDATION_CCACHE=1 requires ccache on PATH' >&2; exit 1; }
+    cc_wrapper=ccache
+    ;;
+  *) echo 'FOUNDATION_CCACHE must be 0 or 1' >&2; exit 2 ;;
+esac
 args="$mode
 root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\", \"//foundation:watcher_test\", \"//foundation:http_lifecycle_test\", \"//foundation:hsts_test\" ]
 chrome_pgo_phase=0
 is_clang=true
+cc_wrapper = \"$cc_wrapper\"
 use_sysroot=true
 fatal_linker_warnings=false
 treat_warnings_as_errors=false

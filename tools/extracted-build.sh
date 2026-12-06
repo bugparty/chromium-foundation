@@ -4,7 +4,16 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 case ${1:-} in debug) out=Debug;; release) out=Release;; *) echo "Usage: $0 debug|release" >&2; exit 2;; esac
 python3 "$root/tools/verify-extraction.py"
 cd "$root/src"
-./gn/out/gn gen "out/$out" --args="$(cat "$root/config/$out.gn")"
+gn_args=$(cat "$root/config/$out.gn")
+case ${FOUNDATION_CCACHE:-0} in
+  0) ;;
+  1)
+    command -v ccache >/dev/null || { echo 'FOUNDATION_CCACHE=1 requires ccache on PATH' >&2; exit 1; }
+    gn_args+=$'\ncc_wrapper = "ccache"'
+    ;;
+  *) echo 'FOUNDATION_CCACHE must be 0 or 1' >&2; exit 2 ;;
+esac
+./gn/out/gn gen "out/$out" --args="$gn_args"
 for target in foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test; do
   ./gn/out/gn check "out/$out" "//foundation:$target"
 done
