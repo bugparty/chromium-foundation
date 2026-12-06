@@ -93,9 +93,24 @@ def main():
                          "Source paths: " + ", ".join(labels) + "\n",
                          "SHA-256: " + digest + "\n\n",
                          item["data"].decode("utf-8", "replace").rstrip() + "\n"))
+    sysroot_dir = ROOT / "licenses/debian-sysroot"
+    sections.append("\n" + "=" * 78 + "\n")
+    sections.append(
+        "DEBIAN BULLSEYE SYSROOT — PARTS LINKED INTO FOUNDATION BINARIES\n"
+        "A link trace (-Wl,--trace) of foundation_smoke_test against the pinned sysroot used only\n"
+        "glibc 2.31-13+deb11u5 (libc6, libc6-dev: ld-linux, libc, libm, libmvec, libdl, libpthread,\n"
+        "libresolv, librt, crti.o, crtn.o, Scrt1.o, libc_nonshared.a) and gcc-10 10.2.1-6\n"
+        "(libgcc-s1: libgcc_s.so.1; libgcc-10-dev: crtbeginS.o, crtendS.o). The shared libraries\n"
+        "are resolved from the host at run time. The copyright files below are Debian's debian/copyright\n"
+        "for those exact source versions, fetched from sources.debian.org; other executables were not traced.\n")
+    for name in ("glibc-2.31-13+deb11u5.copyright", "gcc-10-10.2.1-6.copyright"):
+        data = (sysroot_dir / name).read_bytes()
+        sections.extend(("\n" + "-" * 78 + "\n", f"{name}\nSHA-256: {hashlib.sha256(data).hexdigest()}\n\n",
+                         data.decode("utf-8", "replace").rstrip() + "\n"))
     sections.append("\nUNRESOLVED / MANUAL REVIEW\n")
     sections.append("- build/internal/README.chromium is Chromium build metadata without a License File field.\n")
-    sections.append("- The minimized Debian sysroot archive contains only limited package copyright metadata; audit its package obligations separately.\n")
+    sections.append("- The sysroot is a build input that the extracted snapshot also contains (640 binary packages, 265 source packages). Per-source copyright files for 245 of them are in licenses/debian-sysroot/packages (index.tsv has digests); 20 could not be fetched (listed in missing.txt). Redistributing the snapshot's sysroot is NOT cleared by this file; fetch it from Chromium's storage instead, or finish those 20 and review the licenses.\n")
+    sections.append("- Only glibc and gcc-10 runtime pieces were traced into the binary; this has not been checked for every executable, and no one has reviewed the legal terms (LGPL-2.1+ relinking, GCC Runtime Library Exception).\n")
     sections.append("- Clang and GN licenses are included from the exact revisions pinned in UPSTREAM.lock.\n")
     sections.extend("- " + item + "\n" for item in sorted(set(unresolved)))
     args.output.parent.mkdir(parents=True, exist_ok=True)
