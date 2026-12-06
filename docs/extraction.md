@@ -27,7 +27,7 @@ The extraction manifest records hashes for copied inputs and symlink targets. It
 
 ## Latest clean-snapshot validation
 
-The snapshot includes the pinned Debian Bullseye amd64 sysroot under Chromium's normal source path. Its checksum is in `UPSTREAM.lock` and matches the pinned Chromium `sysroots.json`. The fresh snapshot contained 53,283 manifest entries. `verify-extraction.py` verified all 53,283 recorded inputs.
+The snapshot does **not** include the Debian sysroot (decision recorded in [license-review.md](license-review.md)); `extracted-build.sh` downloads it on first build, checked against the digest in `UPSTREAM.lock`, so the first build needs network access. The numbers below were measured on an earlier snapshot that did include it: it included the pinned Debian Bullseye amd64 sysroot under Chromium's normal source path. Its checksum is in `UPSTREAM.lock` and matches the pinned Chromium `sysroots.json`. The fresh snapshot contained 53,283 manifest entries. `verify-extraction.py` verified all 53,283 recorded inputs.
 
 On the recorded Fedora Linux 44 x86-64 host (24 logical CPUs), empty-output Debug and Release builds with `use_sysroot=true` each built all eight selected targets, ran `gn check` on each, and passed the full local test suite. `/usr/bin/time -v` reported 1:53.31 Debug and 1:58.67 Release. Debug output occupied 1.4 GiB; Release 179 MiB. The pinned sysroot occupied 215 MiB; the snapshot plus both build outputs occupied 2.5 GiB. The Release `foundation_smoke_test` was 15,259,104 bytes as built (not stripped). Ninja-generated target dependency files had no `/usr/include/` entries. These measurements are host-specific and do not pin host executables or the operating system.
 

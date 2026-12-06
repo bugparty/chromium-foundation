@@ -19,6 +19,9 @@ def records(root):
         dirs[:] = [d for d in dirs if d != "__pycache__"]
         if here == root / "src":
             dirs[:] = [d for d in dirs if d != "out"]
+        if here == root / "src/build/linux":
+            # Downloaded at build time by extracted-build.sh; never part of the snapshot.
+            dirs[:] = [d for d in dirs if d != SYSROOT_DIR]
         if here == root:
             files = [f for f in files if f != "EXTRACTION.json"]
         for name in sorted(dirs + files):
@@ -36,6 +39,9 @@ def records(root):
                 result[rel] = {"sha256": digest.hexdigest(),
                                "executable": bool(path.stat().st_mode & stat.S_IXUSR)}
     return result
+
+
+SYSROOT_DIR = "debian_bullseye_amd64-sysroot"
 
 
 def main():
@@ -65,6 +71,8 @@ def main():
         result = set()
         if path == Path('.'):
             result.update({"out", "tmp", ".host_tool_cache"} & set(names))
+        if path == Path('build/linux'):
+            result.update({SYSROOT_DIR} & set(names))
         if path == Path('net/tools'):
             result.update({"naive"} & set(names))
         return result
@@ -75,13 +83,13 @@ def main():
     for config in ("Debug", "Release"):
         shutil.copy2(source / "out" / config / "args.gn", destination / "config" / f"{config}.gn")
     (destination / "tools").mkdir()
-    for name in ("extract.py", "extracted-build.sh", "verify-extraction.py", "test.sh"):
+    for name in ("extract.py", "extracted-build.sh", "verify-extraction.py", "test.sh", "lock-value.py"):
         shutil.copy2(ROOT / "tools" / name, destination / "tools" / name)
     for name in ("LICENSE", "NAIVEPROXY-LICENSE", "UPSTREAM.lock", "THIRD_PARTY_NOTICES"):
         shutil.copy2(ROOT / name, destination / name)
     shutil.copytree(ROOT / "licenses", destination / "licenses")
     (destination / "EXTRACTION.json").write_text(json.dumps({
-        "schema": 1, "excluded": ["src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
+        "schema": 1, "excluded": ["src/build/linux/" + SYSROOT_DIR, "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
         "removed_target": "//net:naive (exact pinned target block)",
         "notice": "Experimental source snapshot. License inventory, security audit and host dependency pinning are incomplete.",
         "files": records(destination)}, sort_keys=True, indent=2) + "\n")

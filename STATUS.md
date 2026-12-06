@@ -224,3 +224,5 @@ This progress summary does not replace the detailed evidence and limitations bel
 - 2026-12-06 patch docs: `docs/upstream-patches.md` now has a generated all-92-commit table (`tools/inventory-summary.py`); inventory entries for 80305a0d and e78d109a corrected to 'modify' after checking the shipped tree.
 
 - 2026-12-06 final report: `docs/final-report.md` written; marks the project engineering-complete for Linux x86-64 but not cleared for redistribution until the license review is done.
+
+- 2026-12-06 fresh full flow (bootstrap, Debug/Release build+test, extract, verify, extracted Debug/Release build+test) passed; manifest regenerated (53,579 entries with sysroot). Snapshot no longer ships the Debian sysroot (35,479 entries); `extracted-build.sh` fetches it by pinned digest. Release build+test verified on the new snapshot.

@@ -14,7 +14,7 @@ Status 2026-12-06: the engineering evidence below is gathered. **No lawyer or ot
 
 The project distributes **source only**, no built binaries. Questions 1 and 2 concern shipped executables, so they do not apply while that holds; they must be answered before any binary is distributed. The owner also answered question 1 as "sufficient" (everything is open source). These are owner decisions, not legal opinions.
 
-Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will not contain the Debian sysroot; it is a build-time input (pinned headers and libraries, not needed at run time) and is fetched from Chromium storage by digest at bootstrap. **Not yet implemented:** `tools/extract.py` still copies the sysroot and must be changed, then the extraction manifest and `docs/extraction.md` regenerated.
+Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will not contain the Debian sysroot; it is a build-time input (pinned headers and libraries, not needed at run time) and is fetched from Chromium storage by digest at bootstrap. **Implemented 2026-12-06:** `tools/extract.py` excludes `src/build/linux/debian_bullseye_amd64-sysroot` (and ignores it in the manifest); `tools/extracted-build.sh` downloads it by the digest in `UPSTREAM.lock` on first build. A fresh snapshot verified 35,479 entries, built Release with the downloaded sysroot, passed `tools/test.sh release`, and still verified afterwards. Debug was not re-run on this snapshot.
 
 ## Questions for counsel
 

@@ -4,6 +4,22 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 case ${1:-} in debug) out=Debug;; release) out=Release;; *) echo "Usage: $0 debug|release" >&2; exit 2;; esac
 python3 "$root/tools/verify-extraction.py"
 cd "$root/src"
+# The Debian sysroot is a build input and is not part of the snapshot (see
+# docs/license-review.md). Fetch it by the digest pinned in UPSTREAM.lock.
+sysroot_dir=build/linux/debian_bullseye_amd64-sysroot
+if [[ ! -d $sysroot_dir ]]; then
+  lock="$root/UPSTREAM.lock"
+  want=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_sha256)
+  arch=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_arch)
+  python3 - "$want" <<'PY'
+import json, sys
+with open("build/linux/sysroot_scripts/sysroots.json") as stream:
+    actual = json.load(stream)["bullseye_amd64"]["Sha256Sum"]
+if actual != sys.argv[1]:
+    raise SystemExit(f"Pinned sysroot digest mismatch: {actual}")
+PY
+  python3 build/linux/sysroot_scripts/install-sysroot.py --arch="$arch"
+fi
 gn_args=$(cat "$root/config/$out.gn")
 case ${FOUNDATION_CCACHE:-0} in
   0) ;;
