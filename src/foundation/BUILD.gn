@@ -80,6 +80,12 @@ executable("http_edge_test") {
   deps = [ ":allocator", "//base", "//net", "//url" ]
 }
 
+executable("perf_probe") {
+  testonly = true
+  sources = [ "tests/perf_probe.cc" ]
+  deps = [ ":allocator", "//base", "//net", "//url" ]
+}
+
 executable("watcher_test") {
   testonly = true
   sources = [ "tests/watcher_test.cc" ]

@@ -57,7 +57,7 @@ Updated: 2026-12-06. This page summarizes what is already implemented, what has 
 
 ### P2 — Finish measurements and report
 
-- [ ] Measure stripped executable size, runtime startup latency, idle RSS, memory under concurrent HTTP requests and streaming throughput with repeatable commands and host/compiler/config metadata.
+- [x] Measure stripped executable size, runtime startup latency, idle RSS, memory under concurrent HTTP requests and streaming throughput with repeatable commands and host/compiler/config metadata. `tools/measure.py` output is in `docs/measurements.md`: 11.3 MB stripped (15.5 MB as built), 7.3 ms median startup, 9.7 MiB idle RSS, about 10.7 MiB peak with 50 requests in flight and while streaming 512 MiB. Single host, loopback Python server, `powersave` governor; not a performance claim.
 - [ ] Finish `docs/upstream-patches.md` and `docs/upstream-commit-inventory.md`, linking each retained/removed/modified patch to evidence or an explicit untested boundary.
 - [ ] Produce the final engineering report and consuming-GN-app steps for MiniSWE++ after the release gates above are satisfied.
 
