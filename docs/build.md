@@ -17,3 +17,15 @@ The experimental Linux process runner is described in [process.md](process.md).
 The build restores the pinned Chromium HSTS list and enables its generator. Chromium ignores stale preloaded data after 70 days; the selected revision was already stale at the recorded 2026-12-06 test date. See [security.md](security.md).
 
 Before building, `tools/verify-source.py` reconstructs the pinned tracked files with the maintained patches in a temporary directory and compares them to the prepared tree. It also checks the Foundation overlay, selected restored license files, HSTS input digest and sysroot checksum against the locked value. It rejects unexpected tracked source edits. This check does not comprehensively verify untracked files, downloaded toolchain bytes after extraction, host tools or the GN archive.
+
+## CMake wrapper
+
+`CMakeLists.txt` drives the GN/Ninja build from CMake; it does not compile Chromium itself and cannot link Foundation as a library (GN produces object files, not an installable library). To use Foundation in your own program, add a GN target in the snapshot as described in [architecture.md](architecture.md); `foundation_add_gn_target(NAME)` then builds it from CMake and exposes it as an imported executable.
+
+```sh
+cmake -S . -B build -DFOUNDATION_ROOT=/path/to/snapshot -DCMAKE_BUILD_TYPE=Release
+cmake --build build          # runs GN and Ninja (incremental)
+ctest --test-dir build --output-on-failure
+```
+
+`FOUNDATION_ROOT` is an extracted snapshot (the first build downloads the pinned sysroot, so it needs network access) or a prepared work tree. `CMAKE_BUILD_TYPE` must be `Debug` or `Release`. Tested 2026-12-06 with CMake 4.3.0, Release only, against a snapshot and a work tree: build was a no-op because both were already built, and the suite passed. A first build from nothing through CMake and `foundation_add_gn_target` were not exercised.
