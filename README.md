@@ -1,8 +1,10 @@
-# Chromium Foundation (early development)
+# Chromium Foundation (engineering preview)
 
-This repository is an incomplete Chromium-based C++ foundation experiment. It has a pinned NaïveProxy baseline, an independent GN smoke executable and initial JSON, filesystem and local HTTP streaming tests. It is not an SDK release: security review, network integration, complete test coverage, reproducible host dependencies, update tooling and the third-party license inventory remain outstanding. See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
+This repository is an incomplete Chromium-based C++ foundation experiment for Linux x86-64. It preserves Chromium source layout and GN, and adds an independent `//foundation:foundation_smoke_test` with runtime, filesystem, process, JSON, HTTP(S), TLS and incremental streaming fixtures. It is not a production SDK release: host dependencies are not fully pinned, the security and downstream patch audits are incomplete, the third-party notice inventory is not distributable yet, and HTTP/3 is unvalidated. See [STATUS.md](STATUS.md) for verified work and remaining gates.
 
-On Linux x86-64, with the pinned NaïveProxy Git repository available at `references/naiveproxy`:
+## Build the prepared Foundation worktree
+
+With the pinned NaïveProxy checkout at `references/naiveproxy`:
 
 ```sh
 ./tools/bootstrap.sh
@@ -12,8 +14,10 @@ On Linux x86-64, with the pinned NaïveProxy Git repository available at `refere
 ./tools/test.sh release
 ```
 
-The scripts prepare a separate tree under `work/foundation` and refuse to overwrite it. They verify the downloaded Clang archive against the pinned upstream `DEPS` SHA-256. The build still uses host system dependencies; the GN archive checksum is locally derived rather than independently authenticated. The inherited build configuration disables some security features and has not been approved for production. Details and prerequisites are in [docs/build.md](docs/build.md).
+The scripts use versions in `UPSTREAM.lock`, keep working sources under `work/foundation`, verify downloaded Clang bytes against the digest in pinned upstream DEPS, and refuse to overwrite an existing worktree. GN's local SHA-256 pin is not an upstream signature, and the current build uses system dependencies instead of a pinned sysroot. See [build instructions](docs/build.md).
 
-The files under `src/foundation` are an overlay, not a standalone Chromium checkout. There is no supported consumer integration or staged upgrade mechanism yet. Do not use upstream `tools/import-upstream.sh` as an update mechanism: it rewrites Git history and removes the source tree. The full third-party license inventory and notices are outstanding; upstream licenses must accompany any distribution.
+## Experimental source snapshot
 
-The fixed Chromium revision has exceeded Chromium’s 70-day HSTS preload freshness window on the tested host; see [security.md](docs/security.md).
+After preparing a source tree with the complete current patch set and both GN argument files, set `FOUNDATION_WORKTREE` explicitly when running `tools/extract.py`. Older prepared trees can be missing newer patches and are rejected. The extraction snapshot retains the broad dependency and toolchain closure, omits generated build outputs, and removes only the NaïveProxy application target and directory. See [the extraction guide](docs/extraction.md) for commands and the latest clean Debug/Release validation.
+
+The snapshot is not a small, portable binary SDK. Consume Chromium targets from GN; do not introduce a replacement CMake build or a duplicate wrapper library. Build and licensing limitations are documented in [STATUS.md](STATUS.md), [security.md](docs/security.md), and [upstream patches](docs/upstream-patches.md).

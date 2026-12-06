@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Create a conservative, self-checking Foundation source snapshot."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def records(root):
+    result = {}
+    for directory, dirs, files in os.walk(root, followlinks=False):
+        here = Path(directory)
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        if here == root / "src":
+            dirs[:] = [d for d in dirs if d != "out"]
+        if here == root:
+            files = [f for f in files if f != "EXTRACTION.json"]
+        for name in sorted(dirs + files):
+            path = here / name
+            rel = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                result[rel] = {"symlink": os.readlink(path)}
+                if name in dirs:
+                    dirs.remove(name)
+            elif path.is_file():
+                digest = hashlib.sha256()
+                with path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                result[rel] = {"sha256": digest.hexdigest(),
+                               "executable": bool(path.stat().st_mode & stat.S_IXUSR)}
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", type=Path, help="new directory, never overwritten")
+    args = parser.parse_args()
+    tree = Path(os.environ.get("FOUNDATION_WORKTREE", ROOT / "work/foundation")).resolve()
+    destination = args.destination.resolve()
+    if destination == tree or tree in destination.parents or destination in tree.parents:
+        raise SystemExit("destination overlaps source tree")
+    subprocess.run([str(ROOT / "tools/verify-source.py")],
+                   env={**os.environ, "FOUNDATION_WORKTREE": str(tree)}, check=True)
+    for config in ("Debug", "Release"):
+        if not (tree / "src/out" / config / "args.gn").is_file():
+            raise SystemExit(f"Missing validated {config} GN arguments")
+    source = tree / "src"
+    net_build = (source / "net/BUILD.gn").read_bytes()
+    marker = b'\nexecutable("naive") {'
+    if net_build.count(marker) != 1:
+        raise SystemExit("NaïveProxy target shape changed; manual review required")
+    offset = net_build.index(marker)
+    if hashlib.sha256(net_build[offset:]).hexdigest() != "6c971c72bcb88513a34211361ad7e6fc8dd21869401e5105f544264713084bb8":
+        raise SystemExit("NaïveProxy target changed; manual review required")
+    destination.mkdir(parents=True, exist_ok=False)
+    def ignore(directory, names):
+        path = Path(directory).relative_to(source)
+        result = set()
+        if path == Path('.'):
+            result.update({"out", "tmp", ".host_tool_cache"} & set(names))
+        if path == Path('net/tools'):
+            result.update({"naive"} & set(names))
+        return result
+    shutil.copytree(source, destination / "src", symlinks=True, ignore=ignore)
+    # The exact reviewed target is last in this pinned BUILD.gn.
+    (destination / "src/net/BUILD.gn").write_bytes(net_build[:offset] + b"\n")
+    (destination / "config").mkdir()
+    for config in ("Debug", "Release"):
+        shutil.copy2(source / "out" / config / "args.gn", destination / "config" / f"{config}.gn")
+    (destination / "tools").mkdir()
+    for name in ("extract.py", "extracted-build.sh", "verify-extraction.py", "test.sh"):
+        shutil.copy2(ROOT / "tools" / name, destination / "tools" / name)
+    for name in ("LICENSE", "NAIVEPROXY-LICENSE", "UPSTREAM.lock"):
+        shutil.copy2(ROOT / name, destination / name)
+    (destination / "EXTRACTION.json").write_text(json.dumps({
+        "schema": 1, "excluded": ["src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
+        "removed_target": "//net:naive (exact pinned target block)",
+        "notice": "Experimental source snapshot. License inventory, security audit and host dependency pinning are incomplete.",
+        "files": records(destination)}, sort_keys=True, indent=2) + "\n")
+    print(f"Experimental snapshot created at {destination}; no existing source was removed")
+
+
+if __name__ == "__main__":
+    main()
