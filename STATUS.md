@@ -1,6 +1,16 @@
 # Status
 
-Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation smoke and preliminary base I/O tests; the SDK is not complete.
+**Current state (2026-12-06):** Foundation has passed clean extracted Linux x86-64 Debug/Release builds and the implemented local test suite. This is an engineering checkpoint, not a finished or redistributable SDK. See [PLAN.md](PLAN.md) for the live TODO checklist.
+
+### Progress snapshot
+
+- **Done:** pinned upstream/sysroot, original NaïveProxy Release baseline and smoke, independent GN targets, local runtime/filesystem/process/JSON/network/TLS/HTTP2 tests, staged extraction/update, ccache opt-in, and measured clean snapshot builds.
+- **In progress:** audit 92 NaïveProxy post-import commits against Chromium; 3 commits now have explicit dispositions and 89 remain pending. Security configuration and complete license review also remain open.
+- **Next:** continue the commit-by-commit audit, beginning with Android-only compatibility commits; then complete open tests, measurements and update-tool validation listed in `PLAN.md`.
+- **Latest commits:** `da33382` (initial upstream audit), `1b88d82` (latest extraction validation record), `5ce9a22` (optional ccache mode).
+- **Latest verified extraction:** `work/foundation-extracted-notices`; all 53,283 manifest entries verified. Clean Debug 1:53.31 and Release 1:58.67; full local suites and `gn check` passed. Details and limits: [docs/extraction.md](docs/extraction.md).
+
+This progress summary does not replace the detailed evidence and limitations below.
 
 - Initial reference checkout: `references/naiveproxy` at master, deliberately preserved.
 - Candidate release: v154.0.8037.49-5, commit d04efe1ea4477c2db24a7d0e2f068b3bee931e45, verified against the remote tag and GitHub release.
