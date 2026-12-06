@@ -13,7 +13,7 @@ import threading
 import time
 
 
-def http2_server(listener, cert, key, failures):
+def http2_server(listener, cert, key, failures, cancel=False):
     """A small HTTP/2 peer: accept one request and return a static response."""
     def receive_exact(conn, n):
         data = b""
@@ -41,6 +41,7 @@ def http2_server(listener, cert, key, failures):
             if receive_exact(conn, 24) != b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n":
                 raise RuntimeError("invalid HTTP/2 preface")
             conn.sendall(frame(4, 0, 0, b""))  # SETTINGS
+            response_started = False
             while True:
                 header = receive_exact(conn, 9)
                 length = int.from_bytes(header[:3], "big")
@@ -49,15 +50,23 @@ def http2_server(listener, cert, key, failures):
                 receive_exact(conn, length)
                 if kind == 4 and not flags & 1:
                     conn.sendall(frame(4, 1, 0, b""))
+                if cancel and response_started and kind == 0 and stream:
+                    raise RuntimeError("unexpected DATA before reset")
+                if cancel and response_started and kind == 3 and stream:
+                    return
                 if kind == 1 and stream:
                     if not flags & 4:
                         raise RuntimeError("unexpected fragmented request headers")
                     # HPACK: indexed :status 200, literal content-type using
                     # static-table name 31, and uncompressed value.
                     headers = b"\x88\x0f\x10\x10application/json"
-                    conn.sendall(frame(1, 4, stream, headers) +
-                                 frame(0, 1, stream, b'{"received":true}'))
-                    return
+                    if cancel:
+                        conn.sendall(frame(1, 4, stream, headers))
+                        response_started = True
+                    else:
+                        conn.sendall(frame(1, 4, stream, headers) +
+                                     frame(0, 1, stream, b'{"received":true}'))
+                        return
     except Exception as exc:
         failures.put(exc)
 
@@ -183,25 +192,26 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            listener.listen(1)
-            failures = queue.Queue()
-            thread = threading.Thread(target=http2_server,
-                                      args=(listener, cert, key, failures), daemon=True)
-            thread.start()
-            try:
-                subprocess.run(
-                    [sys.argv[1], f"https://127.0.0.1:{listener.getsockname()[1]}/",
-                     str(marker), "h2"], timeout=20, check=True,
-                    env={**os.environ, "SSL_CERT_FILE": str(cert),
-                         "SSL_CERT_DIR": str(empty_dir)})
-            finally:
-                thread.join(timeout=20)
-            if thread.is_alive():
-                raise RuntimeError("HTTP/2 server did not finish")
-            if not failures.empty():
-                raise failures.get()
+        for cancel in (False, True):
+          with socket.socket() as listener:
+              listener.bind(("127.0.0.1", 0))
+              listener.listen(1)
+              failures = queue.Queue()
+              thread = threading.Thread(target=http2_server,
+                                        args=(listener, cert, key, failures, cancel), daemon=True)
+              thread.start()
+              try:
+                  subprocess.run(
+                      [sys.argv[1], f"https://127.0.0.1:{listener.getsockname()[1]}/",
+                       str(marker), "h2-cancel" if cancel else "h2"], timeout=20, check=True,
+                      env={**os.environ, "SSL_CERT_FILE": str(cert),
+                           "SSL_CERT_DIR": str(empty_dir)})
+              finally:
+                  thread.join(timeout=20)
+              if thread.is_alive():
+                  raise RuntimeError("HTTP/2 server did not finish")
+              if not failures.empty():
+                  raise failures.get()
     print("Plain HTTP proxy received an absolute-form GET")
     print("HTTP/2 negotiated via ALPN and returned a response")
     print("Self-signed HTTPS certificate was rejected without trust and accepted with explicit trust")
