@@ -146,7 +146,7 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 ## Staged update and sysroot source extraction revalidation (2026-12-06 UTC)
 
 - Re-ran the staged updater against the exact pinned release after adding sysroot metadata handling. The first attempt hit an HTTP 503 before candidate creation; on retry, both Debug/Release builds, all local tests and both GN dependency audits passed. The successful report is `work/foundation-update-sysroot-retry1/UPDATE_REPORT.md`; the updater does not replace the active worktree. This verifies the updater on the pinned version only, not a different release.
-- Created a fresh extracted snapshot from that staged source, including the downloaded and checksum-verified Debian sysroot. It has 53,280 manifest entries. Clean Debug and Release snapshot builds, GN checks, all local tests and snapshot hash verification passed. See `docs/extraction.md` for timings, sizes and limitations.
+- After adding deterministic third-party notice generation, reran the staged updater against the pinned release. Both configurations, tests and GN audits passed; report: `work/foundation-update-notices-retry1/UPDATE_REPORT.md`. The staged snapshot includes the generated notice review draft and has 53,283 verified manifest entries. Empty-output Debug and Release builds, GN checks and all local tests passed; see `docs/extraction.md` for timings, sizes and limitations.
 
 ## Unix certificate-directory trust fixture (2026-12-06 UTC)
 
