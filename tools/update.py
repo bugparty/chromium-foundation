@@ -70,8 +70,8 @@ def main():
             if not found:
                 raise RuntimeError(f"could not identify {name}")
             return found.group(1)
-        clang = match(r"^CLANG_REVISION = '([^']+)'", update, "Clang revision")
-        clang += "-" + match(r"^CLANG_SUB_REVISION = (\d+)", update, "Clang subrevision")
+        clang_source_revision = match(r"^CLANG_REVISION = '([^']+)'", update, "Clang revision")
+        clang = clang_source_revision + "-" + match(r"^CLANG_SUB_REVISION = (\d+)", update, "Clang subrevision")
         clang_sha = match(r"'object_name': 'Linux_x64/clang-" + re.escape(clang) + r"\.tar\.xz',\s*'sha256sum': '([0-9a-f]{64})'", deps, "Clang digest")
         gn = match(r"'gn_version': 'git_revision:([0-9a-f]{40})'", deps, "GN revision")
         with urllib.request.urlopen(f"https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64/+/git_revision:{gn}", timeout=60) as response:
@@ -80,6 +80,14 @@ def main():
             chromium_commit = json.loads(response.read().decode().split("\n", 1)[1])["commit"]
         if not re.fullmatch(r"[a-f0-9]{40}", chromium_commit):
             raise RuntimeError("invalid Chromium commit")
+        clang_license_url = ("https://chromium.googlesource.com/external/github.com/llvm/llvm-project/+/%s/llvm/LICENSE.TXT?format=TEXT"
+                             % clang_source_revision)
+        gn_license_url = f"https://gn.googlesource.com/gn/+/{gn}/LICENSE?format=TEXT"
+        def fetch_gitiles_license(url):
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return base64.b64decode(response.read(), validate=True)
+        clang_license = fetch_gitiles_license(clang_license_url)
+        gn_license = fetch_gitiles_license(gn_license_url)
         url = f"https://commondatastorage.googleapis.com/chromium-browser-official/chromium-{version}.tar.xz"
         request = urllib.request.Request(url, method="HEAD")
         with urllib.request.urlopen(request, timeout=60) as response:
@@ -127,6 +135,11 @@ def main():
             target = project / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, target)
+        for relative, data in (("licenses/clang/LLVM-LICENSE.TXT", clang_license),
+                               ("licenses/gn/LICENSE", gn_license)):
+            target = project / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
         for rel in LICENSES:
             target = project / "src" / rel
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -143,6 +156,8 @@ def main():
             f"clang_revision={clang}\nclang_linux_x64_sha256={clang_sha}\n"
             f"gn_revision={gn}\ngn_linux_x64_sha256={gn_sha}\nimport_date_utc={datetime.datetime.now(datetime.timezone.utc).date()}\n"
             f"chromium_git_commit={chromium_commit}\nhsts_preload_sha256={hsts_sha}\n"
+            f"clang_license_url={clang_license_url.split('?')[0]}\nclang_license_sha256={hashlib.sha256(clang_license).hexdigest()}\n"
+            f"gn_license_url={gn_license_url.split('?')[0]}\ngn_license_sha256={hashlib.sha256(gn_license).hexdigest()}\n"
             f"linux_sysroot_arch=amd64\nlinux_sysroot_sha256={sysroot_sha}\n")
         env = {**os.environ, "FOUNDATION_UPSTREAM_REPO": str(repo),
                "FOUNDATION_WORKTREE": str(dest / "source")}

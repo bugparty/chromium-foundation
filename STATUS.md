@@ -164,3 +164,9 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 
 - Added `docs/architecture.md` with a concrete Chromium-root GN target example, pinned build requirements, root target inclusion, Chromium runtime initialization order, and context/task shutdown lifetime guidance.
 - This documents source-tree integration only. A foreign GN root cannot import Chromium as an ordinary library; the app target must be added to the Chromium GN root or to a maintained overlay. No portable binary SDK or external GN wrapper target exists.
+
+## Third-party notice draft generation
+
+- Added pinned source URLs and SHA-256 values for the LLVM/Clang and GN license texts, fetched from their exact locked revisions. Bootstrap verifies these texts and regenerates the root `THIRD_PARTY_NOTICES` from the retained source tree; staged updates fetch the matching candidate texts and write candidate notices. Source verification reproduces and compares the notice draft.
+- Current inventory: 36 `README.chromium` records, 44 license paths and 38 distinct license texts, including Chromium, NaïveProxy, Clang and GN. The generated 374,545-byte `THIRD_PARTY_NOTICES` is explicitly labeled a review draft.
+- Distribution clearance remains blocked: the Debian sysroot archive is minimized and lacks complete per-package copyright metadata, and the all-component scope and other licensing obligations still need manual review. The notices file is not represented as complete.

@@ -13,7 +13,9 @@ chromium_commit=$(python3 "$root/tools/lock-value.py" "$lock" chromium_git_commi
 hsts_sha=$(python3 "$root/tools/lock-value.py" "$lock" hsts_preload_sha256)
 sysroot_arch=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_arch)
 sysroot_sha=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_sha256)
-[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $gn_sha =~ ^[a-f0-9]{64}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $sysroot_sha =~ ^[a-f0-9]{64}$ && $sysroot_arch == amd64 && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
+clang_license_sha=$(python3 "$root/tools/lock-value.py" "$lock" clang_license_sha256)
+gn_license_sha=$(python3 "$root/tools/lock-value.py" "$lock" gn_license_sha256)
+[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $gn_sha =~ ^[a-f0-9]{64}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $sysroot_sha =~ ^[a-f0-9]{64}$ && $clang_license_sha =~ ^[a-f0-9]{64}$ && $gn_license_sha =~ ^[a-f0-9]{64}$ && $sysroot_arch == amd64 && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
 for cmd in git curl sha256sum tar unzip python3 ninja pkg-config diff base64; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
@@ -71,8 +73,14 @@ if actual != sys.argv[1]:
     raise SystemExit(f"Pinned sysroot digest mismatch: {actual}")
 PY
 python3 build/linux/sysroot_scripts/install-sysroot.py --arch="$sysroot_arch"
+# Verify the license texts for the separately downloaded compiler and GN
+# packages against copies pinned to their exact source revisions in this repo.
+printf '%s  %s\n' "$clang_license_sha" "$root/licenses/clang/LLVM-LICENSE.TXT" | sha256sum --check -
+printf '%s  %s\n' "$gn_license_sha" "$root/licenses/gn/LICENSE" | sha256sum --check -
+python3 "$root/tools/generate-third-party-notices.py" "$staging/tree/src" "$staging/THIRD_PARTY_NOTICES"
 # Rename is atomic on the same filesystem and never replaces an existing tree.
 [[ ! -e $destination ]] || { echo "Destination appeared: $destination" >&2; exit 1; }
 mv -T --no-clobber "$staging/tree" "$destination"
 [[ ! -e $staging/tree ]] || { echo 'Destination collision' >&2; exit 1; }
+cp "$staging/THIRD_PARTY_NOTICES" "$root/THIRD_PARTY_NOTICES"
 echo "Prepared $destination. Archives remain in $staging."

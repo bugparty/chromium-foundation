@@ -77,8 +77,9 @@ def main():
     (destination / "tools").mkdir()
     for name in ("extract.py", "extracted-build.sh", "verify-extraction.py", "test.sh"):
         shutil.copy2(ROOT / "tools" / name, destination / "tools" / name)
-    for name in ("LICENSE", "NAIVEPROXY-LICENSE", "UPSTREAM.lock"):
+    for name in ("LICENSE", "NAIVEPROXY-LICENSE", "UPSTREAM.lock", "THIRD_PARTY_NOTICES"):
         shutil.copy2(ROOT / name, destination / name)
+    shutil.copytree(ROOT / "licenses", destination / "licenses")
     (destination / "EXTRACTION.json").write_text(json.dumps({
         "schema": 1, "excluded": ["src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
         "removed_target": "//net:naive (exact pinned target block)",

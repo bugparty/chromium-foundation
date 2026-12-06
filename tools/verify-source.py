@@ -55,6 +55,12 @@ def main():
                  "perfetto/README.chromium", "compiler-rt/README.chromium", "compiler-rt/src/LICENSE.TXT"):
         if (ROOT / "src/third_party" / path).read_bytes() != (TREE / "src/third_party" / path).read_bytes():
             raise SystemExit(f"restored license differs: {path}")
+    for relative, key in (("licenses/clang/LLVM-LICENSE.TXT", "clang_license_sha256"),
+                          ("licenses/gn/LICENSE", "gn_license_sha256")):
+        wanted = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
+                                          str(ROOT / "UPSTREAM.lock"), key], text=True).strip()
+        if hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() != wanted:
+            raise SystemExit(f"pinned tool license mismatch: {relative}")
     expected = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
                                         str(ROOT / "UPSTREAM.lock"), "hsts_preload_sha256"], text=True).strip()
     actual = hashlib.sha256((TREE / "src/net/http/transport_security_state_static.json").read_bytes()).hexdigest()
@@ -65,6 +71,12 @@ def main():
     sysroots = json.loads((TREE / "src/build/linux/sysroot_scripts/sysroots.json").read_text())
     if sysroots["bullseye_amd64"]["Sha256Sum"] != sysroot_pin:
         raise SystemExit("Linux sysroot digest differs from UPSTREAM.lock")
+    with tempfile.TemporaryDirectory(prefix="foundation-notices-") as temp:
+        generated = Path(temp) / "THIRD_PARTY_NOTICES"
+        subprocess.run(["python3", str(ROOT / "tools/generate-third-party-notices.py"),
+                        str(TREE / "src"), str(generated)], check=True)
+        if generated.read_bytes() != (ROOT / "THIRD_PARTY_NOTICES").read_bytes():
+            raise SystemExit("THIRD_PARTY_NOTICES does not match the pinned source closure")
     print("Pinned source, tracked patches, Foundation overlay, selected licenses, HSTS and Linux sysroot match")
     print("Untracked files and downloaded toolchain bytes are not comprehensively verified by this check")
 

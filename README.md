@@ -1,6 +1,6 @@
 # Chromium Foundation (engineering preview)
 
-This repository is an incomplete Chromium-based C++ foundation experiment for Linux x86-64. It preserves Chromium source layout and GN, and adds an independent `//foundation:foundation_smoke_test` with runtime, filesystem, process, JSON, HTTP(S), TLS and incremental streaming fixtures. It is not a production SDK release: host dependencies are not fully pinned, the security and downstream patch audits are incomplete, the third-party notice inventory is not distributable yet, and HTTP/3 is unvalidated. See [STATUS.md](STATUS.md) for verified work and remaining gates.
+This repository is an incomplete Chromium-based C++ foundation experiment for Linux x86-64. It preserves Chromium source layout and GN, and adds an independent `//foundation:foundation_smoke_test` with runtime, filesystem, process, JSON, HTTP(S), TLS and incremental streaming fixtures. It is not a production SDK release: host dependencies are not fully pinned, the security and downstream patch audits are incomplete, `THIRD_PARTY_NOTICES` is still a review draft with unresolved toolchain/sysroot licensing, and HTTP/3 is unvalidated. See [STATUS.md](STATUS.md) for verified work and remaining gates.
 
 ## Build the prepared Foundation worktree
 
