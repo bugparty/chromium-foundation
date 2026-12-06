@@ -15,7 +15,9 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_executor.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "net/base/elements_upload_data_stream.h"
 #include "net/base/io_buffer.h"
+#include "net/base/upload_bytes_element_reader.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_handle.h"
 #include "net/base/request_priority.h"
@@ -30,15 +32,26 @@
 
 class StreamDelegate final : public net::URLRequest::Delegate {
  public:
-  StreamDelegate(base::FilePath marker, base::OnceClosure quit)
-      : marker_(std::move(marker)), quit_(std::move(quit)),
+  StreamDelegate(base::FilePath marker, bool reject_bad_cert, bool post,
+                 base::OnceClosure quit)
+      : marker_(std::move(marker)), reject_bad_cert_(reject_bad_cert), post_(post), quit_(std::move(quit)),
         buffer_(base::MakeRefCounted<net::IOBufferWithSize>(1024)) {}
 
+  void OnSSLCertificateError(net::URLRequest* request, int error,
+                             const net::SSLInfo&, bool) override {
+    CHECK(reject_bad_cert_);
+    CHECK_EQ(error, net::ERR_CERT_AUTHORITY_INVALID);
+    saw_bad_cert_ = true;
+    request->Cancel();
+    std::move(quit_).Run();
+  }
+
   void OnResponseStarted(net::URLRequest* request, int error) override {
+    CHECK(!reject_bad_cert_);
     CHECK_EQ(error, net::OK);
-    CHECK_EQ(request->GetResponseCode(), 200);
+    CHECK_EQ(request->GetResponseCode(), post_ ? 201 : 200);
     CHECK(request->response_headers()->GetNormalizedHeader("content-type") ==
-          "text/event-stream");
+          (post_ ? "application/json" : "text/event-stream"));
     Read(request);
   }
 
@@ -47,6 +60,7 @@ class StreamDelegate final : public net::URLRequest::Delegate {
   }
 
   const std::string& body() const { return body_; }
+  bool saw_bad_cert() const { return saw_bad_cert_; }
 
  private:
   bool Consume(int count) {
@@ -70,6 +84,9 @@ class StreamDelegate final : public net::URLRequest::Delegate {
     }
   }
   base::FilePath marker_;
+  bool reject_bad_cert_;
+  bool post_;
+  bool saw_bad_cert_ = false;
   base::OnceClosure quit_;
   scoped_refptr<net::IOBufferWithSize> buffer_;
   std::string body_;
@@ -80,7 +97,10 @@ int main(int argc, char** argv) {
   base::AtExitManager at_exit;
   base::CommandLine::Init(argc, argv);
   const auto& args = base::CommandLine::ForCurrentProcess()->GetArgs();
-  CHECK_EQ(args.size(), 2u);
+  CHECK(args.size() == 2u || (args.size() == 3u &&
+      (args[2] == "reject-bad-cert" || args[2] == "post")));
+  bool reject_bad_cert = args.size() == 3u && args[2] == "reject-bad-cert";
+  bool post = args.size() == 3u && args[2] == "post";
   base::FeatureList::InitInstance("", "");
   base::SingleThreadTaskExecutor executor(base::MessagePumpType::IO);
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams("foundation-http-test");
@@ -91,14 +111,31 @@ int main(int argc, char** argv) {
         net::ConfiguredProxyResolutionService::CreateDirect());
     auto context = builder.Build();
     base::RunLoop loop;
-    StreamDelegate delegate(base::FilePath(args[1]), loop.QuitClosure());
+    StreamDelegate delegate(base::FilePath(args[1]), reject_bad_cert, post,
+                            loop.QuitClosure());
     auto request = context->CreateRequest(
         GURL(args[0]), net::DEFAULT_PRIORITY, &delegate,
         net::DefineNetworkTrafficAnnotation("foundation_stream_test", ""),
         net::handles::kInvalidNetworkHandle);
+    if (post) {
+      request->set_method("POST");
+      request->SetExtraRequestHeaderByName("Content-Type", "application/json", true);
+      request->SetExtraRequestHeaderByName("Authorization", "Bearer test-token", true);
+      request->SetExtraRequestHeaderByName("X-Foundation-Test", "present", true);
+      request->set_upload(net::ElementsUploadDataStream::CreateWithReader(
+          net::UploadOwnedBytesElementReader::CreateWithString(
+              R"({"message":"hello"})")));
+    }
     request->Start();
     loop.Run();
-    CHECK_EQ(delegate.body(), "data: 雪\n\ndata: done\n\n");
+    if (reject_bad_cert) {
+      CHECK(delegate.saw_bad_cert());
+      CHECK(delegate.body().empty());
+    } else if (post) {
+      CHECK_EQ(delegate.body(), R"({"received":true})");
+    } else {
+      CHECK_EQ(delegate.body(), "data: 雪\n\ndata: done\n\n");
+    }
   }
   base::ThreadPoolInstance::Get()->Shutdown();
 }
