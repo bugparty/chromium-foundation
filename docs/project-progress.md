@@ -2,6 +2,8 @@
 
 Updated: 2026-12-06. This page summarizes what is already implemented, what has actually passed, and what remains. Detailed command logs and caveats are in [STATUS.md](../STATUS.md); the checkbox list is [PLAN.md](../PLAN.md).
 
+**Scope of "maintained":** this is a frozen snapshot of the Chromium 154 stack as reduced by NaïveProxy, with validation gates, not a fork that follows current Chrome. See the Version policy in the [README](../README.md).
+
 ## Completed and verified
 
 ### Upstream baseline and pins

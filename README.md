@@ -2,6 +2,10 @@
 
 This repository is an incomplete Chromium-based C++ foundation experiment for Linux x86-64. It preserves Chromium source layout and GN, and adds an independent `//foundation:foundation_smoke_test` with runtime, filesystem, process, JSON, HTTP(S), TLS and incremental streaming fixtures. It is not a production SDK release: host dependencies are not fully pinned, the security and downstream patch audits are incomplete, `THIRD_PARTY_NOTICES` is still a review draft with unresolved toolchain/sysroot licensing, and HTTP/3 is unvalidated. See [STATUS.md](STATUS.md) for verified work and remaining gates.
 
+## Version policy
+
+This is a frozen, reduced snapshot, not a maintained fork that tracks current Chrome. It pins NaïveProxy `v154.0.8037.49-5` (Chromium `154.0.8037.49`), which already lags upstream Chromium, so security fixes in `net`, `crypto` and BoringSSL arrive only when someone runs an update. `tools/update.py` stages and validates a candidate release, but its failure atomicity and a run against a different release are still untested. Every sync means re-auditing the downstream patches, re-running the tests and regenerating the notices. Do not assume it is current.
+
 ## Build the prepared Foundation worktree
 
 With the pinned NaïveProxy checkout at `references/naiveproxy`:
