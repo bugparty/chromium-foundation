@@ -1,0 +1,23 @@
+# License review worksheet (engineering evidence, not legal advice)
+
+Status 2026-12-06: the engineering evidence below is gathered. **No lawyer or other qualified human has reviewed it**, so `THIRD_PARTY_NOTICES` keeps its "review draft" label and the P0 item "Human/legal review" stays open. The questions in the last section are the ones that need a decision.
+
+## What was established
+
+- **Notice bundle.** `tools/generate-third-party-notices.py` builds `THIRD_PARTY_NOTICES` from the 36 `README.chromium` records and 44 license paths in the retained source (38 distinct texts, including Chromium, NaïveProxy, Clang and GN). It lists some components that may not be compiled into Foundation binaries (for example Darwin, Android and Windows-certificate code). Over-inclusion is safe but unchecked: nobody compared the list with the link closure.
+- **What enters a binary from the Debian sysroot.** `-Wl,--trace` of all eight executables in `work/foundation-extracted-sysroot` (Release, `use_sysroot=true`) shows the same 15 inputs each: `ld-linux-x86-64.so.2`, `libc.so.6`, `libm.so.6`, `libmvec.so.1`, `libgcc_s.so.1`, `libdl`, `libpthread`, `libresolv`, `librt` (shared, resolved on the host at run time) and `crti.o`, `crtn.o`, `Scrt1.o`, `libc_nonshared.a`, `crtbeginS.o`, `crtendS.o` (copied into the executable). These belong to glibc 2.31-13+deb11u5 and gcc-10 10.2.1-6. The four newer test programs were not traced separately.
+- **Copyright data for the sysroot.** Debian's `debian/copyright` for glibc and gcc-10 is in `licenses/debian-sysroot/` and embedded in `THIRD_PARTY_NOTICES`. `tools/fetch-sysroot-copyrights.py` fetched copyright files for 262 of the sysroot's 265 source packages into `licenses/debian-sysroot/packages/` (digests in `index.tsv`). Three are missing: `libpthread-stubs`, `libxcb` (their copyright is assembled at build time from upstream `COPYING` and `debian/copyright.debian`) and `libxcrypt`. None of the three is linked.
+- **What the license texts say.** The glibc file is LGPL-2.1-or-later with per-file exceptions. The gcc-10 file puts libgcc and the other runtime libraries under GPL-3.0-or-later with the GCC Runtime Library Exception 3.1 (text included in that file).
+- **Distribution forms.** The extracted snapshot contains the entire 640-package sysroot (215 MB) as a build input; the built executables contain only the pieces above.
+
+## Questions for counsel
+
+1. Binaries link the glibc shared libraries dynamically (replaceable on the host) but statically include `Scrt1.o`, `crti.o`, `crtn.o` and `libc_nonshared.a`. Is shipping them without the glibc source, and with only Debian's copyright file, enough under LGPL-2.1+? The embedded copyright file does not discuss these start-up files.
+2. `crtbeginS.o`, `crtendS.o` and `libgcc_s.so.1` come from GCC but the program is compiled by Clang. Does the GCC Runtime Library Exception 3.1 cover that ("Eligible Compilation Process"), or must the GPL-3.0 terms be met?
+3. If the extracted snapshot, with its 640-package sysroot, is ever redistributed, what is required for the packages not linked into binaries (source offers for GPL parts, the three missing copyright files)? The alternative recorded in the project plan is to not redistribute the sysroot and fetch it from Chromium storage at bootstrap.
+4. Which of the 36 listed components are actually compiled into which artifact, and does the notice file need to be trimmed or split per artifact?
+5. Is the BoringSSL notice set (OpenSSL, SSLeay, ISC-style texts) complete for binary redistribution?
+
+## How to refresh
+
+`python3 tools/fetch-sysroot-copyrights.py SYSROOT licenses/debian-sysroot/packages`, then `python3 tools/generate-third-party-notices.py SRC_TREE THIRD_PARTY_NOTICES`.

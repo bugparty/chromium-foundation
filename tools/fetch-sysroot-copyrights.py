@@ -6,7 +6,7 @@ package and version, downloads debian/copyright from sources.debian.org (exact
 version) into the output directory and writes index.tsv. Missing items are listed
 in missing.txt; nothing is guessed or substituted. Needs network.
 """
-import concurrent.futures, hashlib, os, re, sys, urllib.request, urllib.error
+import concurrent.futures, hashlib, io, json, os, re, sys, tarfile, urllib.request, urllib.error
 
 sysroot, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
@@ -30,6 +30,36 @@ sources = sorted(set(pkgs.values()))
 
 def prefix(s):
     return s[:4] if s.startswith('lib') else s[0]
+
+def from_snapshot(src, versions):
+    """Fallback: debian/copyright from the source package's debian.tar.* on snapshot.debian.org."""
+    last = 'no debian tarball'
+    for ver in list(versions) + [v.replace(':', '%3a') for v in versions if ':' in v]:
+        try:
+            info = json.load(urllib.request.urlopen(
+                f'https://snapshot.debian.org/mr/package/{src}/{ver}/srcfiles?fileinfo=1', timeout=60))
+            for h, names in info['fileinfo'].items():
+                if names[0]['name'].endswith('.diff.gz'):
+                    # Format 1.0 source: debian/ is added by a patch; rebuild the copyright file
+                    # from the '+' lines of its hunk.
+                    import gzip
+                    diff = gzip.decompress(urllib.request.urlopen(f'https://snapshot.debian.org/file/{h}', timeout=120).read())
+                    out, grab = [], False
+                    for line in diff.decode('utf-8', 'replace').splitlines():
+                        if line.startswith('+++ '):
+                            grab = line.split()[1].endswith('/debian/copyright') or line.split()[1] == 'debian/copyright'
+                        elif grab and line.startswith('+'):
+                            out.append(line[1:])
+                    if out:
+                        return ('\n'.join(out) + '\n').encode(), ''
+                if re.search(r'\.debian\.tar\.(xz|gz|bz2)$', names[0]['name']):
+                    blob = urllib.request.urlopen(f'https://snapshot.debian.org/file/{h}', timeout=120).read()
+                    with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
+                        return tar.extractfile('debian/copyright').read(), ''
+        except (urllib.error.URLError, TimeoutError, KeyError, tarfile.TarError, json.JSONDecodeError) as e:
+            last = f'snapshot {src} {ver}: {e}'
+    return None, last
+
 
 def fetch(item):
     src, ver = item
@@ -55,7 +85,10 @@ def fetch(item):
         except (urllib.error.URLError, TimeoutError) as e:
             err = f'{e} ({url})'
     if data is None:
-        return item, f'fail {err}', None
+        data, err2 = from_snapshot(src, candidates + ([ver] if ver not in candidates else []))
+        err = err or err2
+        if data is None:
+            return item, f'fail {err}', None
     open(dest, 'wb').write(data)
     return item, 'ok', data
 

@@ -109,7 +109,7 @@ def main():
                          data.decode("utf-8", "replace").rstrip() + "\n"))
     sections.append("\nUNRESOLVED / MANUAL REVIEW\n")
     sections.append("- build/internal/README.chromium is Chromium build metadata without a License File field.\n")
-    sections.append("- The sysroot is a build input that the extracted snapshot also contains (640 binary packages, 265 source packages). Per-source copyright files for 245 of them are in licenses/debian-sysroot/packages (index.tsv has digests); 20 could not be fetched (listed in missing.txt). Redistributing the snapshot's sysroot is NOT cleared by this file; fetch it from Chromium's storage instead, or finish those 20 and review the licenses.\n")
+    sections.append("- The sysroot is a build input that the extracted snapshot also contains (640 binary packages, 265 source packages). Per-source copyright files for 262 of them are in licenses/debian-sysroot/packages (index.tsv has digests); 3 could not be fetched (libpthread-stubs, libxcb, libxcrypt: their debian/copyright is assembled at build time or absent from the archives; listed in missing.txt). Redistributing the snapshot's sysroot is NOT cleared by this file; fetch it from Chromium's storage instead, or finish those 3 and review the licenses.\n")
     sections.append("- Only glibc and gcc-10 runtime pieces were traced into the binary; this has not been checked for every executable, and no one has reviewed the legal terms (LGPL-2.1+ relinking, GCC Runtime Library Exception).\n")
     sections.append("- Clang and GN licenses are included from the exact revisions pinned in UPSTREAM.lock.\n")
     sections.extend("- " + item + "\n" for item in sorted(set(unresolved)))
