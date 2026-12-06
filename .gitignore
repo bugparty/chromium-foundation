@@ -2,3 +2,5 @@
 /work/
 /baseline-*.log
 /foundation-*.log
+/foundation-compdb.json
+/foundation-compiler-deps.txt
