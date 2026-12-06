@@ -88,3 +88,8 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 ## Process group experiment (2026-12-06 UTC)
 
 - Debug and Release process tests create a child in a new process group using Chromium `LaunchOptions`, create one descendant in that group, send `SIGTERM` to the group, wait for the leader and verify the descendant no longer exists. The fixture deliberately has the leader handle SIGTERM and reap its own child. This validates the primitive under cooperative conditions, not arbitrary process-tree cleanup: descendants can change groups, ignore signals or become reparented, and process-group identifiers can be reused. No general-purpose process-tree adapter has been implemented.
+
+## Linux process runner (2026-12-06 UTC)
+
+- Added `//foundation:process_linux` and blocking `foundation::RunProcess`, using Chromium process creation with a dedicated POSIX process group. It drains stdout and stderr concurrently with per-stream bounds, preserves direct-child exit/signal status, sends TERM then KILL on timeout and reaps the direct child. The leader remains unreaped while group signals are sent. See `docs/process.md` for important containment and blocking limits.
+- Debug and Release incremental builds and full suites passed. Added tests check arguments, working directory, environment, independent streams, nonzero exit, 1 MiB on each stream with truncation, and a child ignoring SIGTERM that is killed after the grace interval. Existing cooperative group test exercises one descendant; it does not validate arbitrary descendants, detached sessions, cgroup containment, or a child stuck in uninterruptible sleep. No clean build of this final addition has been performed.

@@ -1,0 +1,9 @@
+# Experimental Linux process runner
+
+`//foundation:process_linux` provides `foundation::RunProcess`, a synchronous, blocking integration adapter around Chromium's `base::LaunchProcess`. Call it on a `MayBlock` sequence. It accepts a `base::CommandLine`, working directory and environment overrides, deadline, termination grace period and per-stream output limits. It captures stdout and stderr concurrently, continues draining after a limit is reached and reports truncation, direct-child exit or signal status, timeout and system errors.
+
+The direct child is launched in a new POSIX process group. On deadline expiry the runner signals that group with SIGTERM, waits the configured grace, then signals it with SIGKILL. It observes the child without reaping until after the group signals to avoid reusing its PID as a process-group ID. It reaps the direct child before returning. If inherited output descriptors stay open after the leader exits, it bounds its post-exit drain and reports `output_incomplete`.
+
+This is not a process-tree containment or sandbox API. Descendants can create new process groups or sessions, and an exited leader can leave descendants behind. The runner cannot reap arbitrary grandchildren; they can become zombies until their parent or the system reaps them. A process in uninterruptible kernel sleep may prevent waitpid from completing even after SIGKILL. `system_error` reports OS failures where observed; a valid POSIX launch may still result in child exit 127 for an exec failure. Callers must evaluate the full result and must not assume all descendant processes or descriptors are gone.
+
+Use cgroup v2 or an equivalent supervisor for stronger containment, subject to delegated permissions and explicit lifecycle design. No cgroup adapter is implemented or validated here.

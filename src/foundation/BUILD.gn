@@ -36,7 +36,7 @@ executable("runtime_test") {
 executable("process_test") {
   testonly = true
   sources = [ "tests/process_test.cc" ]
-  deps = [ "//base" ]
+  deps = [ ":process_linux", "//base" ]
 }
 
 executable("watcher_test") {
@@ -49,4 +49,10 @@ executable("http_lifecycle_test") {
   testonly = true
   sources = [ "tests/http_lifecycle_test.cc" ]
   deps = [ "//base", "//net", "//url" ]
+}
+
+source_set("process_linux") {
+  assert(is_linux)
+  sources = [ "process/run_process_linux.cc", "process/run_process_linux.h" ]
+  public_deps = [ "//base" ]
 }

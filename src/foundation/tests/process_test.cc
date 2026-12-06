@@ -24,6 +24,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
+#include "foundation/process/run_process_linux.h"
 
 namespace {
 volatile sig_atomic_t group_child = -1;
@@ -40,6 +41,31 @@ int main(int argc, char** argv) {
   const auto* command = base::CommandLine::ForCurrentProcess();
   const auto& args = command->GetArgs();
   if (!args.empty()) {
+    if (args[0] == "adapter-env") {
+      CHECK_EQ(args.size(), 3u);
+      base::FilePath cwd;
+      CHECK(base::GetCurrentDirectory(&cwd));
+      CHECK_EQ(cwd.value(), args[1]);
+      CHECK(std::getenv("FOUNDATION_PROCESS_TEST"));
+      CHECK_EQ(std::string(std::getenv("FOUNDATION_PROCESS_TEST")), args[2]);
+      std::fputs("ok", stdout);
+      std::fputs("error-stream", stderr);
+      return 7;
+    }
+    if (args[0] == "flood") {
+      std::string chunk(8192, 'x');
+      for (int i = 0; i < 128; ++i) {
+        CHECK_EQ(write(STDOUT_FILENO, chunk.data(), chunk.size()), static_cast<ssize_t>(chunk.size()));
+        CHECK_EQ(write(STDERR_FILENO, chunk.data(), chunk.size()), static_cast<ssize_t>(chunk.size()));
+      }
+      return 42;
+    }
+    if (args[0] == "ignore-term") {
+      signal(SIGTERM, SIG_IGN);
+      std::fputs("ready", stdout);
+      std::fflush(stdout);
+      for (;;) pause();
+    }
     if (args[0] == "group") {
       struct sigaction action = {};
       action.sa_handler = GroupStop;
@@ -132,6 +158,48 @@ int main(int argc, char** argv) {
   errno = 0;
   CHECK_EQ(waitpid(sleeper.Pid(), nullptr, WNOHANG), -1);
   CHECK_EQ(errno, ECHILD);
+
+  {
+    base::CommandLine command(executable);
+    command.AppendArg("adapter-env");
+    command.AppendArg(temp.GetPath().value());
+    command.AppendArg("configured");
+    foundation::ProcessOptions opts;
+    opts.working_directory = temp.GetPath();
+    opts.environment["FOUNDATION_PROCESS_TEST"] = "configured";
+    auto result = foundation::RunProcess(command, opts);
+    CHECK(result.launched && result.exit_code && *result.exit_code == 7);
+    CHECK_EQ(result.system_error, 0);
+    CHECK_EQ(result.stdout_data, "ok");
+    CHECK_EQ(result.stderr_data, "error-stream");
+  }
+  {
+    base::CommandLine flood(executable);
+    flood.AppendArg("flood");
+    foundation::ProcessOptions opts;
+    opts.max_output_bytes_per_stream = 100000;
+    auto result = foundation::RunProcess(flood, opts);
+    CHECK(result.launched);
+    CHECK_EQ(result.system_error, 0);
+    CHECK(!result.timed_out);
+    CHECK(result.exit_code && *result.exit_code == 42);
+    CHECK_EQ(result.stdout_data.size(), 100000u);
+    CHECK_EQ(result.stderr_data.size(), 100000u);
+    CHECK(result.stdout_truncated && result.stderr_truncated);
+    CHECK(!result.output_incomplete);
+  }
+  {
+    base::CommandLine ignore(executable);
+    ignore.AppendArg("ignore-term");
+    foundation::ProcessOptions opts;
+    opts.timeout = base::Milliseconds(300);
+    opts.termination_grace = base::Milliseconds(150);
+    auto result = foundation::RunProcess(ignore, opts);
+    CHECK(result.launched && result.timed_out && result.sent_sigkill);
+    CHECK_EQ(result.system_error, 0);
+    CHECK_EQ(result.stdout_data, "ready");
+    CHECK(result.termination_signal && *result.termination_signal == SIGKILL);
+  }
 
   base::ScopedFD group_read, group_write;
   CHECK(base::CreatePipe(&group_read, &group_write));
