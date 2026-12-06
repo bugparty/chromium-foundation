@@ -12,7 +12,9 @@ if ! diff -qr "$root/src/foundation" "$tree/src/foundation" >/dev/null; then
   exit 1
 fi
 cd "$tree/src"
-[[ $(git -C "$tree" rev-parse HEAD) == d04efe1ea4477c2db24a7d0e2f068b3bee931e45 ]] || { echo 'Unexpected upstream revision' >&2; exit 1; }
+commit=$(python3 "$root/tools/lock-value.py" "$root/UPSTREAM.lock" naiveproxy_commit)
+[[ $commit =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid pinned commit" >&2; exit 1; }
+[[ $(git -C "$tree" rev-parse HEAD) == "$commit" ]] || { echo 'Unexpected upstream revision' >&2; exit 1; }
 args="$mode
 root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\", \"//foundation:watcher_test\", \"//foundation:http_lifecycle_test\", \"//foundation:hsts_test\" ]
 chrome_pgo_phase=0

@@ -3,10 +3,14 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source_repo=${FOUNDATION_UPSTREAM_REPO:-"$root/references/naiveproxy"}
 destination=${FOUNDATION_WORKTREE:-"$root/work/foundation"}
-commit=d04efe1ea4477c2db24a7d0e2f068b3bee931e45
-clang_revision=llvmorg-24-init-3796-g20e97c4b-27
-clang_sha=968195fa0b49958e066695df2c7c985d169a20fa06eedb8fcef900a6030edcb0
-gn_revision=150a9d6ba0aa7f407aa4feeabc5f03ce9aa7e04b
+lock="$root/UPSTREAM.lock"
+commit=$(python3 "$root/tools/lock-value.py" "$lock" naiveproxy_commit)
+clang_revision=$(python3 "$root/tools/lock-value.py" "$lock" clang_revision)
+clang_sha=$(python3 "$root/tools/lock-value.py" "$lock" clang_linux_x64_sha256)
+gn_revision=$(python3 "$root/tools/lock-value.py" "$lock" gn_revision)
+chromium_commit=$(python3 "$root/tools/lock-value.py" "$lock" chromium_git_commit)
+hsts_sha=$(python3 "$root/tools/lock-value.py" "$lock" hsts_preload_sha256)
+[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
 for cmd in git curl sha256sum tar unzip python3 ninja pkg-config diff base64; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
@@ -40,9 +44,9 @@ done
 cd "$staging/tree/src"
 # NaïveProxy omits the Chromium HSTS preload input. Pin its exact revision and
 # verify the recorded content digest; this is not an archive-wide checksum.
-curl --fail --location --retry 3 -o "$staging/hsts.b64" "https://chromium.googlesource.com/chromium/src/+/ba187acfd59909f7d8d4fe0b5e9faa3a71ff0e92/net/http/transport_security_state_static.json?format=TEXT"
+curl --fail --location --retry 3 -o "$staging/hsts.b64" "https://chromium.googlesource.com/chromium/src/+/$chromium_commit/net/http/transport_security_state_static.json?format=TEXT"
 base64 -d "$staging/hsts.b64" > "$staging/hsts.json"
-printf '%s  %s\n' 1880b63bf18e1e2ecca582a22d896688b1f08759f3bdd08771449bddf0b5f08e "$staging/hsts.json" | sha256sum --check -
+printf '%s  %s\n' "$hsts_sha" "$staging/hsts.json" | sha256sum --check -
 cp "$staging/hsts.json" net/http/transport_security_state_static.json
 curl --fail --location --retry 3 -o "$staging/clang.tar.xz" "https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-$clang_revision.tar.xz"
 printf '%s  %s\n' "$clang_sha" "$staging/clang.tar.xz" | sha256sum --check -
