@@ -18,6 +18,7 @@ SYSROOT_DIR = "debian_bullseye_amd64-sysroot"
 # build/config/{android,ios,cronet}, third_party/jni_zero (imported by .gni files)
 # must stay: removing them breaks gn gen or ninja.
 PLATFORM_DIRS = {
+    "third_party": {"llvm-build"},  # compiler binaries: downloaded by extracted-build.sh
     ".": {"ios"},
     "base": {"android", "ios"},
     "base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base": {"ios"},

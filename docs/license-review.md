@@ -18,6 +18,14 @@ Question 2: not applicable while distribution is source-only (see above); no own
 
 Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will not contain the Debian sysroot; it is a build-time input (pinned headers and libraries, not needed at run time) and is fetched from Chromium storage by digest at bootstrap. **Implemented 2026-12-06:** `tools/extract.py` excludes `src/build/linux/debian_bullseye_amd64-sysroot` (and ignores it in the manifest); `tools/extracted-build.sh` downloads it by the digest in `UPSTREAM.lock` on first build. A fresh snapshot verified 35,479 entries, built Release with the downloaded sysroot, passed `tools/test.sh release`, and still verified afterwards. Debug was not re-run on this snapshot.
 
+## Prebuilt package decision (owner, 2026-12-06)
+
+The owner decided to publish a prebuilt static-library package (`tools/make-package.py`) in addition to the source snapshot, which is binary distribution. Engineering findings for that package (not legal advice):
+
+- `libfoundation_lib.a`, `libc++.a` and `libc++abi.a` contain no glibc, `libgcc` or crt objects (checked with `llvm-ar t`), and the package does not contain the Debian sysroot or the compiler. Questions 1 and 2 are about parts that enter an executable at link time; here the consumer's own link pulls them from the sysroot it downloads itself, so the package does not redistribute them.
+- Question 5 for BoringSSL: see the re-examination under question 5 (Apache-2.0; ship the notices). The package includes `THIRD_PARTY_NOTICES`, `LICENSE` and `NAIVEPROXY-LICENSE` at its top level.
+- Not done: the other components were not checked one by one for binary-distribution terms, and no lawyer reviewed anything. `THIRD_PARTY_NOTICES` still carries its "REVIEW DRAFT" heading; the owner can remove it when satisfied.
+
 ## Questions for counsel
 
 1. Binaries link the glibc shared libraries dynamically (replaceable on the host) but statically include `Scrt1.o`, `crti.o`, `crtn.o` and `libc_nonshared.a`. Is shipping them without the glibc source, and with only Debian's copyright file, enough under LGPL-2.1+? The embedded copyright file does not discuss these start-up files.

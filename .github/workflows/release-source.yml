@@ -1,0 +1,86 @@
+# Builds and tests Foundation from scratch and publishes two assets to a GitHub release:
+#   * foundation-snapshot-<tag>-source.tar.zst: the source snapshot (no binaries, no sysroot,
+#     no compiler; extracted-build.sh downloads those by pinned digest);
+#   * foundation-prebuilt-<tag>-linux-x86_64.tar.zst: the prebuilt static libraries and headers
+#     for CMake consumers (see tools/make-package.py). This is binary distribution; the owner
+#     decided to publish it on 2026-12-06 (docs/license-review.md).
+# Not yet run on GitHub; expect to adjust disk cleanup and timings on the first run. No
+# caching is configured: bootstrap downloads the toolchain into a temporary directory.
+name: release-source
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write        # create the release
+  id-token: write        # build provenance
+  attestations: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
+
+      - name: Bootstrap, build and test (Debug and Release)
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          ./tools/bootstrap.sh
+          ./tools/build.sh debug
+          ./tools/test.sh debug
+          ./tools/build.sh release
+          ./tools/test.sh release
+          df -h /
+
+      - name: Extract and verify the snapshot
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          python3 tools/extract.py work/snapshot
+          python3 work/snapshot/tools/verify-extraction.py
+
+      - name: Build and test the extracted snapshot (Release)
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/snapshot"
+          work/snapshot/tools/extracted-build.sh release
+          work/snapshot/tools/test.sh release
+          python3 work/snapshot/tools/verify-extraction.py
+
+      - name: Package
+        run: |
+          mkdir dist
+          # Build outputs are not part of the snapshot.
+          tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_amd64-sysroot' \
+              --exclude='snapshot/src/third_party/llvm-build' \
+              -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME}-source.tar.zst"
+          # Prebuilt package from the Release build of the extracted snapshot.
+          python3 tools/make-package.py work/snapshot/src/out/Release work/foundation-prebuilt
+          tar -C work -cf - foundation-prebuilt | zstd -19 -T0 -o "dist/foundation-prebuilt-${GITHUB_REF_NAME}-linux-x86_64.tar.zst"
+          cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -la dist
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/foundation-*.tar.zst
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Foundation $GITHUB_REF_NAME" \
+            --notes "foundation-snapshot-*: source snapshot (builds locally; downloads the pinned Clang and sysroot). foundation-prebuilt-*: prebuilt static libraries and headers for CMake projects (use cmake/FoundationToolchain.cmake). Linux x86-64 only. THIRD_PARTY_NOTICES is the owner-reviewed notice file, not a lawyer-reviewed one; see docs/license-review.md."

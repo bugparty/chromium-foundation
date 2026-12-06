@@ -29,3 +29,20 @@ ctest --test-dir build --output-on-failure
 ```
 
 `FOUNDATION_ROOT` is an extracted snapshot (the first build downloads the pinned sysroot, so it needs network access) or a prepared work tree. `CMAKE_BUILD_TYPE` must be `Debug` or `Release`. Tested 2026-12-06 with CMake 4.3.0 against a snapshot (Debug and Release) and a work tree (Release): the builds were no-ops because everything was already built, and the suite passed. `foundation_add_gn_target` was exercised only on an already-built default program from a consumer project that `include()`s this file. A first build from nothing through CMake was not tested.
+
+## Prebuilt package for CMake consumers
+
+`tools/make-package.py GN_OUT_DIR PACKAGE_DIR` makes a relocatable package from a built `//foundation:foundation_lib`: three full static archives (`libfoundation_lib.a`, `libc++.a`, `libc++abi.a`), the headers (about 12,000 files, 132 MB uncompressed, about 34 MB compressed with the libraries), `FoundationConfig.cmake` and `FoundationToolchain.cmake`. The release workflow publishes it as `foundation-prebuilt-<tag>-linux-x86_64.tar.zst`.
+
+```sh
+cmake -S your-app -B build \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/package/cmake/FoundationToolchain.cmake \
+  -DCMAKE_PREFIX_PATH=/path/to/package
+# in your CMakeLists.txt: find_package(Foundation REQUIRED CONFIG)
+#                         target_link_libraries(app PRIVATE foundation::foundation)
+```
+
+The toolchain file downloads the pinned Clang and Debian sysroot once into `~/.cache/foundation-toolchain` (override with `-DFOUNDATION_TOOLCHAIN_DIR`), checks both against SHA-256, and links with LLD. Your program must call `foundation::InitializeAllocator()` first in `main`. See `examples/cmake-package-consumer`. Tested 2026-12-06: built and run (HTTP 200, BackupRefPtr active) from a clean directory, then again after moving the package. Linux x86-64 only; Release configuration only; a Debug package was not tried; not tested on another distribution or a machine without a recent CMake (3.20 or newer is required, 3.18 for the archive extraction it uses).
+
+`examples/cmake-consumer` is the other route: it builds the snapshot itself on first configure (`cmake/Foundation.cmake`), which takes much longer.
+

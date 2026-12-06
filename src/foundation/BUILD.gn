@@ -109,3 +109,21 @@ executable("hsts_test") {
   sources = [ "tests/hsts_test.cc" ]
   deps = [ ":allocator", "//base", "//base:build_time", "//net" ]
 }
+
+# A single static archive of Foundation: //base, //net, //url, //crypto and the
+# libraries they depend on, including the allocator. It is a full archive, not a thin
+# one, so it can be linked from outside GN. Chromium's libc++ and libc++abi are separate
+# archives that the consumer links as well; tools/gen-cmake-package.py records the
+# exact compile and link flags. Consumers must use the same pinned Clang.
+static_library("foundation_lib") {
+  complete_static_lib = true
+  configs -= [ "//build/config/compiler:thin_archive" ]
+  sources = []
+  public_deps = [
+    ":allocator",
+    "//base",
+    "//crypto",
+    "//net",
+    "//url",
+  ]
+}

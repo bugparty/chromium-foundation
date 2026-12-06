@@ -22,7 +22,7 @@ case ${FOUNDATION_CCACHE:-0} in
   *) echo 'FOUNDATION_CCACHE must be 0 or 1' >&2; exit 2 ;;
 esac
 args="$mode
-root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\", \"//foundation:watcher_test\", \"//foundation:http_lifecycle_test\", \"//foundation:hsts_test\", \"//foundation:public_tls_test\", \"//foundation:brp_probe\", \"//foundation:structured_headers_test\", \"//foundation:process_edge_test\", \"//foundation:http_edge_test\" ]
+root_extra_deps = [ \"//foundation:foundation_smoke_test\", \"//foundation:base_io_test\", \"//foundation:http_stream_test\", \"//foundation:runtime_test\", \"//foundation:process_test\", \"//foundation:watcher_test\", \"//foundation:http_lifecycle_test\", \"//foundation:hsts_test\", \"//foundation:public_tls_test\", \"//foundation:brp_probe\", \"//foundation:structured_headers_test\", \"//foundation:process_edge_test\", \"//foundation:http_edge_test\", \"//foundation:foundation_lib\" ]
 chrome_pgo_phase=0
 is_clang=true
 cc_wrapper = \"$cc_wrapper\"
@@ -67,4 +67,5 @@ use_cfi_icall=false"
 ./gn/out/gn check "out/$out" //foundation:structured_headers_test
 ./gn/out/gn check "out/$out" //foundation:process_edge_test
 ./gn/out/gn check "out/$out" //foundation:http_edge_test
-ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe structured_headers_test process_edge_test http_edge_test
+./gn/out/gn check "out/$out" //foundation:foundation_lib
+ninja -C "out/$out" foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe structured_headers_test process_edge_test http_edge_test foundation_lib

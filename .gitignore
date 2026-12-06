@@ -4,3 +4,5 @@
 /foundation-*.log
 /foundation-compdb.json
 /foundation-compiler-deps.txt
+.idea/
+__pycache__/

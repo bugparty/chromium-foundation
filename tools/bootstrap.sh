@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-source_repo=${FOUNDATION_UPSTREAM_REPO:-"$root/references/naiveproxy"}
+# A local clone (references/naiveproxy) is used when present; otherwise the public
+# upstream repository is cloned. The pinned commit in UPSTREAM.lock is checked either way.
+if [[ -d $root/references/naiveproxy ]]; then default_repo="$root/references/naiveproxy"; else default_repo=https://github.com/klzgrad/naiveproxy.git; fi
+source_repo=${FOUNDATION_UPSTREAM_REPO:-$default_repo}
 destination=${FOUNDATION_WORKTREE:-"$root/work/foundation"}
 lock="$root/UPSTREAM.lock"
 commit=$(python3 "$root/tools/lock-value.py" "$lock" naiveproxy_commit)

@@ -76,6 +76,14 @@ function(foundation_add_gn_target ninja_name)
   endif()
 endfunction()
 
+# FoundationConfig.cmake: the imported target foundation::foundation (flags and the
+# static library) for external CMake projects. See examples/cmake-consumer.
+add_custom_target(foundation_package ALL
+  COMMAND python3 "${CMAKE_CURRENT_LIST_DIR}/tools/gen-cmake-package.py" "${FOUNDATION_OUT}"
+          "${CMAKE_CURRENT_BINARY_DIR}/FoundationConfig.cmake"
+  DEPENDS foundation_gn
+  COMMENT "Writing FoundationConfig.cmake")
+
 enable_testing()
 add_test(NAME foundation_suite
   COMMAND ${CMAKE_COMMAND} -E env "FOUNDATION_WORKTREE=${FOUNDATION_ROOT}" "${_test_script}" ${_mode})
