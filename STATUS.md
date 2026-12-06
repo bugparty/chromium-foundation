@@ -228,3 +228,5 @@ This progress summary does not replace the detailed evidence and limitations bel
 - 2026-12-06 fresh full flow (bootstrap, Debug/Release build+test, extract, verify, extracted Debug/Release build+test) passed; manifest regenerated (53,579 entries with sysroot). Snapshot no longer ships the Debian sysroot (35,479 entries); `extracted-build.sh` fetches it by pinned digest. Release build+test verified on the new snapshot.
 
 - 2026-12-06 snapshot trimming: Fuchsia build-support directories excluded by `tools/extract.py` (140 files); source files listed unconditionally in BUILD.gn kept. New snapshot 35,341 entries; Release build and test passed.
+
+- 2026-12-06 mobile trimming: Android, iOS and Cronet build-support and mobile-only directories excluded by `tools/extract.py` (PLATFORM_DIRS). Fresh snapshot 34,597 entries; Debug and Release build and test passed.

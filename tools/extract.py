@@ -11,11 +11,30 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
 SYSROOT_DIR = "debian_bullseye_amd64-sysroot"
-# Fuchsia build support directories. Fuchsia sources listed unconditionally in
-# BUILD.gn files (BoringSSL, net, PartitionAlloc, Perfetto) are kept: removing them
-# breaks the Linux build, as tested 2026-12-06.
-PLATFORM_DIRS = {"build": {"fuchsia"}, "build/config": {"fuchsia"},
-                 "build/modules": {"fuchsia"}, "build/toolchain": {"fuchsia"}}
+# Platform directories left out of the snapshot: Fuchsia, Android, iOS and Cronet
+# build support, and mobile-only source directories. Each entry was removed in a
+# scratch copy and the Linux build still generated, checked and built (2026-12-06).
+# Sources that BUILD.gn files list unconditionally (e.g. BoringSSL's Fuchsia file) and
+# build/config/{android,ios,cronet}, third_party/jni_zero (imported by .gni files)
+# must stay: removing them breaks gn gen or ninja.
+PLATFORM_DIRS = {
+    ".": {"ios"},
+    "base": {"android", "ios"},
+    "base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base": {"ios"},
+    "base/test": {"android", "ios"},
+    "base/version_info": {"android"},
+    "build": {"fuchsia", "android", "ios"},
+    "build/config": {"fuchsia"},
+    "build/modules": {"android-x64", "android-arm64", "fuchsia", "android-x86", "android-arm"},
+    "build/toolchain": {"fuchsia", "android", "ios"},
+    "chrome": {"android"},
+    "components/embedder_support": {"android", "ios"},
+    "components/version_info": {"android"},
+    "net": {"android"},
+    "net/cookies": {"android"},
+    "net/test": {"android"},
+    "net/test/embedded_test_server": {"android"}
+}
 
 
 def records(root):
@@ -96,7 +115,7 @@ def main():
         shutil.copy2(ROOT / name, destination / name)
     shutil.copytree(ROOT / "licenses", destination / "licenses")
     (destination / "EXTRACTION.json").write_text(json.dumps({
-        "schema": 1, "excluded": ["src/build/linux/" + SYSROOT_DIR, "src/build/fuchsia", "src/build/config/fuchsia", "src/build/modules/fuchsia", "src/build/toolchain/fuchsia", "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
+        "schema": 1, "excluded": ["src/build/linux/" + SYSROOT_DIR, *[f"src/{k}/{n}" for k, v in sorted(PLATFORM_DIRS.items()) for n in sorted(v)], "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
         "removed_target": "//net:naive (exact pinned target block)",
         "notice": "Experimental source snapshot. License inventory, security audit and host dependency pinning are incomplete.",
         "files": records(destination)}, sort_keys=True, indent=2) + "\n")

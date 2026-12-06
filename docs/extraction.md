@@ -27,7 +27,9 @@ The extraction manifest records hashes for copied inputs and symlink targets. It
 
 ## Trimmed content
 
-The snapshot omits the Debian sysroot (see below) and the four Fuchsia build-support directories (`build/fuchsia`, `build/config/fuchsia`, `build/modules/fuchsia`, `build/toolchain/fuchsia`; 140 files). Fuchsia source files that BUILD.gn files list unconditionally (BoringSSL, `//net`, PartitionAlloc, Perfetto; about 90 files) are kept, because deleting them made Ninja fail on a missing input. The saving is about 1 MB; the point is a smaller surface. Other platforms (Android, Windows, macOS, iOS) were not trimmed: they are about 12% of files, and the same unconditional-listing problem is likely. Verified 2026-12-06: fresh snapshot of 35,341 entries, Release build and `tools/test.sh release` passed, manifest verified afterwards. Debug not re-run on this snapshot.
+The snapshot omits the Debian sysroot (see [license-review.md](license-review.md)) and the Fuchsia, Android, iOS and Cronet build-support and mobile-only source directories listed in `PLATFORM_DIRS` in `tools/extract.py` (also recorded under `excluded` in `EXTRACTION.json`). Each directory was removed in a scratch copy first; four are kept because `.gni` files import them unconditionally (`build/config/android`, `build/config/ios`, `build/config/cronet`, `third_party/jni_zero`). About 90 Fuchsia and other platform source files that `BUILD.gn` files list unconditionally (BoringSSL, `//net`, PartitionAlloc, Perfetto) are also kept, because deleting them made Ninja fail on a missing input. Windows and macOS were not trimmed. The saving is small in bytes (the bulk of the snapshot is the 322 MB compiler and Chromium third-party code); the point is a smaller surface.
+
+Verified 2026-12-06 on a fresh snapshot of 34,597 entries: Debug and Release builds with `extracted-build.sh` (which fetches the sysroot), `tools/test.sh debug` and `release` passed, and the manifest verified before and after.
 
 ## Latest clean-snapshot validation
 
