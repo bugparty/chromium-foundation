@@ -23,6 +23,14 @@ git -C "$staging/tree" apply "$root/patches/build/0002-gate-device-bound-key-dep
 git -C "$staging/tree" apply "$root/patches/build/0003-linux-file-path-watcher.patch"
 git -C "$staging/tree" apply "$root/patches/network/0001-restore-http-proxy-tunneling.patch"
 cp -a "$root/src/foundation" "$staging/tree/src/"
+# Restore the original Chromium license metadata omitted by the reduced tree.
+for component in protobuf perfetto; do
+  for name in LICENSE README.chromium; do
+    target="$staging/tree/src/third_party/$component/$name"
+    [[ ! -e $target ]] || { echo "Refusing to overwrite $target" >&2; exit 1; }
+    cp "$root/src/third_party/$component/$name" "$target"
+  done
+done
 cd "$staging/tree/src"
 # NaïveProxy omits the Chromium HSTS preload input. Pin its exact revision and
 # verify the recorded content digest; this is not an archive-wide checksum.
