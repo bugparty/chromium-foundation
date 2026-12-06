@@ -56,3 +56,9 @@ source_set("process_linux") {
   sources = [ "process/run_process_linux.cc", "process/run_process_linux.h" ]
   public_deps = [ "//base" ]
 }
+
+executable("hsts_test") {
+  testonly = true
+  sources = [ "tests/hsts_test.cc" ]
+  deps = [ "//base", "//base:build_time", "//net" ]
+}

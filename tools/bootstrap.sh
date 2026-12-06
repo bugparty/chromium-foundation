@@ -7,7 +7,7 @@ commit=d04efe1ea4477c2db24a7d0e2f068b3bee931e45
 clang_revision=llvmorg-24-init-3796-g20e97c4b-27
 clang_sha=968195fa0b49958e066695df2c7c985d169a20fa06eedb8fcef900a6030edcb0
 gn_revision=150a9d6ba0aa7f407aa4feeabc5f03ce9aa7e04b
-for cmd in git curl sha256sum tar unzip python3 ninja pkg-config diff; do
+for cmd in git curl sha256sum tar unzip python3 ninja pkg-config diff base64; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo 'Linux x86-64 required' >&2; exit 1; }
@@ -24,6 +24,12 @@ git -C "$staging/tree" apply "$root/patches/build/0003-linux-file-path-watcher.p
 git -C "$staging/tree" apply "$root/patches/network/0001-restore-http-proxy-tunneling.patch"
 cp -a "$root/src/foundation" "$staging/tree/src/"
 cd "$staging/tree/src"
+# NaïveProxy omits the Chromium HSTS preload input. Pin its exact revision and
+# verify the recorded content digest; this is not an archive-wide checksum.
+curl --fail --location --retry 3 -o "$staging/hsts.b64" "https://chromium.googlesource.com/chromium/src/+/ba187acfd59909f7d8d4fe0b5e9faa3a71ff0e92/net/http/transport_security_state_static.json?format=TEXT"
+base64 -d "$staging/hsts.b64" > "$staging/hsts.json"
+printf '%s  %s\n' 1880b63bf18e1e2ecca582a22d896688b1f08759f3bdd08771449bddf0b5f08e "$staging/hsts.json" | sha256sum --check -
+cp "$staging/hsts.json" net/http/transport_security_state_static.json
 curl --fail --location --retry 3 -o "$staging/clang.tar.xz" "https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-$clang_revision.tar.xz"
 printf '%s  %s\n' "$clang_sha" "$staging/clang.tar.xz" | sha256sum --check -
 mkdir -p third_party/llvm-build/Release+Asserts
