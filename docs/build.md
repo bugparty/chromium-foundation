@@ -28,4 +28,4 @@ cmake --build build          # runs GN and Ninja (incremental)
 ctest --test-dir build --output-on-failure
 ```
 
-`FOUNDATION_ROOT` is an extracted snapshot (the first build downloads the pinned sysroot, so it needs network access) or a prepared work tree. `CMAKE_BUILD_TYPE` must be `Debug` or `Release`. Tested 2026-12-06 with CMake 4.3.0, Release only, against a snapshot and a work tree: build was a no-op because both were already built, and the suite passed. A first build from nothing through CMake and `foundation_add_gn_target` were not exercised.
+`FOUNDATION_ROOT` is an extracted snapshot (the first build downloads the pinned sysroot, so it needs network access) or a prepared work tree. `CMAKE_BUILD_TYPE` must be `Debug` or `Release`. Tested 2026-12-06 with CMake 4.3.0 against a snapshot (Debug and Release) and a work tree (Release): the builds were no-ops because everything was already built, and the suite passed. `foundation_add_gn_target` was exercised only on an already-built default program from a consumer project that `include()`s this file. A first build from nothing through CMake was not tested.

@@ -69,8 +69,11 @@ function(foundation_add_gn_target ninja_name)
     COMMAND ninja -C "${FOUNDATION_OUT}" ${ninja_name}
     DEPENDS foundation_gn
     USES_TERMINAL)
-  add_executable(foundation::${ninja_name} IMPORTED GLOBAL)
-  set_target_properties(foundation::${ninja_name} PROPERTIES IMPORTED_LOCATION "${FOUNDATION_OUT}/${ninja_name}")
+  # The default programs are already imported above; only add a new name once.
+  if(NOT TARGET foundation::${ninja_name})
+    add_executable(foundation::${ninja_name} IMPORTED GLOBAL)
+    set_target_properties(foundation::${ninja_name} PROPERTIES IMPORTED_LOCATION "${FOUNDATION_OUT}/${ninja_name}")
+  endif()
 endfunction()
 
 enable_testing()
