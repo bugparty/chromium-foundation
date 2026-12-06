@@ -44,3 +44,9 @@ executable("watcher_test") {
   sources = [ "tests/watcher_test.cc" ]
   deps = [ "//base" ]
 }
+
+executable("http_lifecycle_test") {
+  testonly = true
+  sources = [ "tests/http_lifecycle_test.cc" ]
+  deps = [ "//base", "//net", "//url" ]
+}
