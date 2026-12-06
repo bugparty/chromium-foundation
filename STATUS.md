@@ -7,9 +7,9 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - Host: Fedora Linux 44, Linux x86-64, 24 logical CPUs; initial available workspace space approximately 137 GiB.
 - Upstream `src/build.sh` uses GN/Ninja, Clang, system libraries by default, and builds `naive`. It sets `disable_file_support=true`, `use_nss_certs=false`, `enable_backup_ref_ptr_support=false` and `enable_dangling_raw_ptr_checks=false`; their suitability for Foundation is unresolved.
 - Upstream `tools/import-upstream.sh` rewrites history and deletes `src`; it must not be used as the update mechanism here.
-- Source archive checksum, fully pinned host sysroot/dependencies, complete test coverage, patch inventory and measurements remain pending.
+- Source archive provenance is not independently signed; host executables and OS package dependencies remain incompletely pinned. Full acceptance coverage and the complete downstream patch inventory remain pending.
 - `FilePathWatcher`'s common implementation is gated on `use_blink` in `src/base/BUILD.gn`; enabling its Linux implementation independently requires investigation and a clean build, rather than assuming the source listing makes it usable.
-- The pinned upstream `80305a0dcc` commit explicitly says forced tunneling breaks ordinary HTTP client sockets through HTTP/1 proxies; a later commit also changes this code. No changes have yet been made.
+- Upstream `80305a0dcc` and `e78d109a1d` force tunneling in ordinary client sockets. Foundation patch `network/0001` restores conditional tunneling; the local HTTP/1 proxy fixture verifies the ordinary request path. See `docs/upstream-patches.md` for scope and untested HTTPS-proxy/WebSocket cases.
 
 ## Phase 0 build attempt (2026-12-06 UTC)
 
