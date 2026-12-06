@@ -175,3 +175,9 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 - Added pinned source URLs and SHA-256 values for the LLVM/Clang and GN license texts, fetched from their exact locked revisions. Bootstrap verifies these texts and regenerates the root `THIRD_PARTY_NOTICES` from the retained source tree; staged updates fetch the matching candidate texts and write candidate notices. Source verification reproduces and compares the notice draft.
 - Current inventory: 36 `README.chromium` records, 44 license paths and 38 distinct license texts, including Chromium, NaïveProxy, Clang and GN. The generated 374,545-byte `THIRD_PARTY_NOTICES` is explicitly labeled a review draft.
 - Distribution clearance remains blocked: the Debian sysroot archive is minimized and lacks complete per-package copyright metadata, and the all-component scope and other licensing obligations still need manual review. The notices file is not represented as complete.
+
+## Upstream commit audit progress
+
+- Audited the pinned import's `.gitignore` commit as repository hygiene and retained it; it changes no compiled code or runtime behavior.
+- Audited `base: Remove Rust`: it removes Base/Crypto Rust targets and FFI, restores the C++ JSON parser and uses QUICHE's C++ Structured Headers parser. Foundation's JSON tests pass in Debug/Release; dedicated Structured Headers conformance tests and a complete Rust build-configuration audit remain open.
+- Updated `docs/upstream-commit-inventory.md` with these decisions and a scoped decision for the test/source-minimization commit. The inventory has 92 commits; only these three now have explicit decisions, so the overall downstream patch audit remains incomplete.

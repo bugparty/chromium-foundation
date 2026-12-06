@@ -7,19 +7,19 @@ Commit subjects express upstream intent, not an audited decision. Files and comm
 
 Files: `.gitignore`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: repository hygiene / source import support. Decision: **retain**. It ignores generated Chromium toolchain/output directories and editor/Python artifacts only; it does not alter compiled sources or runtime behavior. Validation: the pinned source import and Foundation extraction/build succeeded with these generated paths excluded from version control.
 
 ## `7d192bbd2892bdce5d93a3b21c64b3b8cf2ad598` build: Remove tests and minimize
 
 Files: `src/BUILD.gn`, `src/base/BUILD.gn`, `src/base/numerics/BUILD.gn`, `src/components/cbor/BUILD.gn`, `src/components/network_time/time_tracker/BUILD.gn`, `src/components/unexportable_keys/BUILD.gn`, `src/crypto/BUILD.gn`, `src/net/BUILD.gn`, `src/net/dns/BUILD.gn`, `src/net/dns/public/BUILD.gn`, `src/net/third_party/quiche/BUILD.gn`, `src/net/third_party/uri_template/BUILD.gn`, `src/net/tools/huffman_trie/BUILD.gn`, `src/net/tools/transport_security_state_generator/BUILD.gn`, `src/third_party/brotli/BUILD.gn`, `src/third_party/googletest/BUILD.gn`, `src/third_party/perfetto/gn/BUILD.gn`, `src/third_party/perfetto/src/base/BUILD.gn`, `src/third_party/perfetto/src/tracing/BUILD.gn`, `src/tools/grit/BUILD.gn`, `src/url/BUILD.gn`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: test/source reduction and build infrastructure. Decision: **modify at the Foundation layer** by restoring a conservative extracted source closure and adding focused Foundation tests; do not re-enable every removed upstream test target without its dependency audit. The extraction and selected Debug/Release integration suites pass. Full upstream test coverage and a source-by-source completeness comparison remain outstanding.
 
 ## `c2546efb063f5df1f2b4d799ffcc7eb1ab51babb` base: Remove Rust
 
 Files: `src/base/BUILD.gn`, `src/base/json/json_parser.cc`, `src/base/json/json_parser.h`, `src/base/json/json_reader.cc`, `src/base/logging.cc`, `src/base/logging/BUILD.gn`, `src/crypto/BUILD.gn`, `src/net/http/structured_headers.cc`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: build infrastructure and implementation language reduction. Decision: **retain provisionally**. This removes Rust targets and FFI dependencies from Base/Crypto, reinstates the C++ JSON parser, and routes Structured Headers through QUICHE's C++ parser. Foundation's exercised paths use C++; nested JSON parse/serialize tests pass in Debug and Release. Dedicated Structured Headers conformance tests and a full audit of remaining Rust-enabled GN configuration are still required.
 
 ## `31bae8d4eea8d08dbd54b885e3ab3660dd58f40b` android: net: Add Android stubs
 
