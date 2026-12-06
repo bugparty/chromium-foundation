@@ -232,3 +232,5 @@ This progress summary does not replace the detailed evidence and limitations bel
 - 2026-12-06 mobile trimming: Android, iOS and Cronet build-support and mobile-only directories excluded by `tools/extract.py` (PLATFORM_DIRS). Fresh snapshot 34,597 entries; Debug and Release build and test passed.
 
 - 2026-12-06 license review item checked by the project owner for source-only distribution; binary distribution still needs questions 1, 2 and 5 answered. `THIRD_PARTY_NOTICES` keeps its review-draft label.
+
+- 2026-12-06 CMake support: `CMakeLists.txt` (wrap GN build), `cmake/Foundation.cmake` (build a snapshot from a consumer's configure), `//foundation:foundation_lib` (full static archive), `tools/make-package.py` (relocatable prebuilt package with toolchain file), `.github/workflows/release-source.yml` (untested on GitHub). Snapshot no longer ships Clang or the sysroot (359 MB). Verified locally: one-step configure from a snapshot, and a consumer built from the prebuilt package alone, both returning HTTP 200 with BackupRefPtr active. Owner decided to publish the prebuilt package (binary distribution); see docs/license-review.md.
