@@ -23,7 +23,9 @@ Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will
 2. `crtbeginS.o`, `crtendS.o` and `libgcc_s.so.1` come from GCC but the program is compiled by Clang. Does the GCC Runtime Library Exception 3.1 cover that ("Eligible Compilation Process"), or must the GPL-3.0 terms be met?
 3. If the extracted snapshot, with its 640-package sysroot, is ever redistributed, what is required for the packages not linked into binaries (source offers for GPL parts, the three missing copyright files)? The alternative recorded in the project plan is to not redistribute the sysroot and fetch it from Chromium storage at bootstrap.
 4. Which of the 36 listed components are actually compiled into which artifact, and does the notice file need to be trimmed or split per artifact?
+   **Owner question (2026-12-06): can Android support be trimmed?** Open. Android components are not compiled into Linux builds, so their notices could be dropped by generating `THIRD_PARTY_NOTICES` from the Linux link closure; source files are not removed (see the size breakdown in `docs/measurements.md`).
 5. Is the BoringSSL notice set (OpenSSL, SSLeay, ISC-style texts) complete for binary redistribution?
+   **Answer (owner, 2026-12-06): not considered; binaries are not distributed.** Must be answered before any binary release.
 
 ## How to refresh
 
