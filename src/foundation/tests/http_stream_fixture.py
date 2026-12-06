@@ -3,12 +3,63 @@
 import http.server
 import os
 import pathlib
+import queue
+import socket
 import subprocess
 import ssl
 import sys
 import tempfile
 import threading
 import time
+
+
+def http2_server(listener, cert, key, failures):
+    """A small HTTP/2 peer: accept one request and return a static response."""
+    def receive_exact(conn, n):
+        data = b""
+        while len(data) < n:
+            block = conn.recv(n - len(data))
+            if not block:
+                raise RuntimeError("HTTP/2 connection closed early")
+            data += block
+        return data
+
+    def frame(kind, flags, stream, payload):
+        return (len(payload).to_bytes(3, "big") + bytes((kind, flags)) +
+                stream.to_bytes(4, "big") + payload)
+
+    try:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        context.set_alpn_protocols(["h2"])
+        listener.settimeout(15)
+        raw, _ = listener.accept()
+        with raw, context.wrap_socket(raw, server_side=True) as conn:
+            conn.settimeout(15)
+            if conn.selected_alpn_protocol() != "h2":
+                raise RuntimeError("HTTP/2 was not negotiated")
+            if receive_exact(conn, 24) != b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n":
+                raise RuntimeError("invalid HTTP/2 preface")
+            conn.sendall(frame(4, 0, 0, b""))  # SETTINGS
+            while True:
+                header = receive_exact(conn, 9)
+                length = int.from_bytes(header[:3], "big")
+                kind, flags = header[3], header[4]
+                stream = int.from_bytes(header[5:], "big") & 0x7fffffff
+                receive_exact(conn, length)
+                if kind == 4 and not flags & 1:
+                    conn.sendall(frame(4, 1, 0, b""))
+                if kind == 1 and stream:
+                    if not flags & 4:
+                        raise RuntimeError("unexpected fragmented request headers")
+                    # HPACK: indexed :status 200, literal content-type using
+                    # static-table name 31, and uncompressed value.
+                    headers = b"\x88\x0f\x10\x10application/json"
+                    conn.sendall(frame(1, 4, stream, headers) +
+                                 frame(0, 1, stream, b'{"received":true}'))
+                    return
+    except Exception as exc:
+        failures.put(exc)
 
 
 def main():
@@ -110,6 +161,26 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            failures = queue.Queue()
+            thread = threading.Thread(target=http2_server,
+                                      args=(listener, cert, key, failures), daemon=True)
+            thread.start()
+            try:
+                subprocess.run(
+                    [sys.argv[1], f"https://127.0.0.1:{listener.getsockname()[1]}/",
+                     str(marker), "h2"], timeout=20, check=True,
+                    env={**os.environ, "SSL_CERT_FILE": str(cert),
+                         "SSL_CERT_DIR": str(empty_dir)})
+            finally:
+                thread.join(timeout=20)
+            if thread.is_alive():
+                raise RuntimeError("HTTP/2 server did not finish")
+            if not failures.empty():
+                raise failures.get()
+    print("HTTP/2 negotiated via ALPN and returned a response")
     print("Self-signed HTTPS certificate was rejected without trust and accepted with explicit trust")
     print("HTTPS JSON POST and headers verified")
     print("HTTP chunked SSE body arrived before server completed the response")
