@@ -10,6 +10,10 @@ Status 2026-12-06: the engineering evidence below is gathered. **No lawyer or ot
 - **What the license texts say.** The glibc file is LGPL-2.1-or-later with per-file exceptions. The gcc-10 file puts libgcc and the other runtime libraries under GPL-3.0-or-later with the GCC Runtime Library Exception 3.1 (text included in that file).
 - **Distribution forms.** The extracted snapshot contains the entire 640-package sysroot (215 MB) as a build input; the built executables contain only the pieces above.
 
+## Distribution policy (owner decision, 2026-12-06)
+
+The project distributes **source only**, no built binaries. Questions 1 and 2 concern shipped executables, so they do not apply while that holds; they must be answered before any binary is distributed. The owner also answered question 1 as "sufficient" (everything is open source). These are owner decisions, not legal opinions.
+
 ## Questions for counsel
 
 1. Binaries link the glibc shared libraries dynamically (replaceable on the host) but statically include `Scrt1.o`, `crti.o`, `crtn.o` and `libc_nonshared.a`. Is shipping them without the glibc source, and with only Debian's copyright file, enough under LGPL-2.1+? The embedded copyright file does not discuss these start-up files.
