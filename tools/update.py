@@ -73,6 +73,8 @@ def main():
         clang += "-" + match(r"^CLANG_SUB_REVISION = (\d+)", update, "Clang subrevision")
         clang_sha = match(r"'object_name': 'Linux_x64/clang-" + re.escape(clang) + r"\.tar\.xz',\s*'sha256sum': '([0-9a-f]{64})'", deps, "Clang digest")
         gn = match(r"'gn_version': 'git_revision:([0-9a-f]{40})'", deps, "GN revision")
+        with urllib.request.urlopen(f"https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64/+/git_revision:{gn}", timeout=60) as response:
+            gn_sha = hashlib.sha256(response.read()).hexdigest()
         with urllib.request.urlopen(f"https://chromium.googlesource.com/chromium/src/+/refs/tags/{version}?format=JSON", timeout=60) as response:
             chromium_commit = json.loads(response.read().decode().split("\n", 1)[1])["commit"]
         if not re.fullmatch(r"[a-f0-9]{40}", chromium_commit):
@@ -136,7 +138,7 @@ def main():
             f"chromium_source_url={url}\nchromium_source_sha256={archive_sha}\n"
             f"chromium_source_md5={expected_md5}\nchromium_source_verification=md5_matches_google_storage_metadata_sha256_locally_computed\n"
             f"clang_revision={clang}\nclang_linux_x64_sha256={clang_sha}\n"
-            f"gn_revision={gn}\nimport_date_utc={datetime.datetime.now(datetime.timezone.utc).date()}\n"
+            f"gn_revision={gn}\ngn_linux_x64_sha256={gn_sha}\nimport_date_utc={datetime.datetime.now(datetime.timezone.utc).date()}\n"
             f"chromium_git_commit={chromium_commit}\nhsts_preload_sha256={hsts_sha}\n")
         env = {**os.environ, "FOUNDATION_UPSTREAM_REPO": str(repo),
                "FOUNDATION_WORKTREE": str(dest / "source")}

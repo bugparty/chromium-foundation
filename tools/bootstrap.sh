@@ -8,9 +8,10 @@ commit=$(python3 "$root/tools/lock-value.py" "$lock" naiveproxy_commit)
 clang_revision=$(python3 "$root/tools/lock-value.py" "$lock" clang_revision)
 clang_sha=$(python3 "$root/tools/lock-value.py" "$lock" clang_linux_x64_sha256)
 gn_revision=$(python3 "$root/tools/lock-value.py" "$lock" gn_revision)
+gn_sha=$(python3 "$root/tools/lock-value.py" "$lock" gn_linux_x64_sha256)
 chromium_commit=$(python3 "$root/tools/lock-value.py" "$lock" chromium_git_commit)
 hsts_sha=$(python3 "$root/tools/lock-value.py" "$lock" hsts_preload_sha256)
-[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
+[[ $commit =~ ^[a-f0-9]{40}$ && $chromium_commit =~ ^[a-f0-9]{40}$ && $gn_revision =~ ^[a-f0-9]{40}$ && $gn_sha =~ ^[a-f0-9]{64}$ && $clang_sha =~ ^[a-f0-9]{64}$ && $hsts_sha =~ ^[a-f0-9]{64}$ && $clang_revision =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Invalid lock value' >&2; exit 1; }
 for cmd in git curl sha256sum tar unzip python3 ninja pkg-config diff base64; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
 done
@@ -54,6 +55,7 @@ mkdir -p third_party/llvm-build/Release+Asserts
 tar -xJf "$staging/clang.tar.xz" -C third_party/llvm-build/Release+Asserts
 printf '%s\n' "$clang_revision" > third_party/llvm-build/Release+Asserts/cr_build_revision
 curl --fail --location --retry 3 -o "$staging/gn.zip" "https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64/+/git_revision:$gn_revision"
+printf '%s  %s\n' "$gn_sha" "$staging/gn.zip" | sha256sum --check -
 mkdir -p gn/out
 unzip -q "$staging/gn.zip" -d gn/out
 ./gn/out/gn --version
