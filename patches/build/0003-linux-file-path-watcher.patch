@@ -1,0 +1,20 @@
+diff --git a/src/base/BUILD.gn b/src/base/BUILD.gn
+index d4536e5a63..165541a8e1 100644
+--- a/src/base/BUILD.gn
++++ b/src/base/BUILD.gn
+@@ -2311,10 +2311,14 @@ component("base") {
+     }
+   }
+ 
+-  if (use_blink) {
++  if (use_blink || is_linux) {
+     sources += [
+       "files/file_path_watcher.cc",
+       "files/file_path_watcher.h",
++    ]
++  }
++  if (use_blink) {
++    sources += [
+       "sync_socket.cc",
+       "sync_socket.h",
+     ]

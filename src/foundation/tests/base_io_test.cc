@@ -10,6 +10,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/memory_mapped_file.h"
+#include "base/files/important_file_writer.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -47,5 +48,8 @@ int main() {
   CHECK_EQ(mapped.bytes().size(), encoded->size());
   CHECK_EQ(std::string(reinterpret_cast<const char*>(mapped.bytes().data()),
                        mapped.bytes().size()), *encoded);
+  CHECK(base::ImportantFileWriter::WriteFileAtomically(path, "updated"));
+  CHECK(base::ReadFileToString(path, &contents));
+  CHECK_EQ(contents, "updated");
   return 0;
 }

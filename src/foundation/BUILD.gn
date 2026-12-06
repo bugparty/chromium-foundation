@@ -38,3 +38,9 @@ executable("process_test") {
   sources = [ "tests/process_test.cc" ]
   deps = [ "//base" ]
 }
+
+executable("watcher_test") {
+  testonly = true
+  sources = [ "tests/watcher_test.cc" ]
+  deps = [ "//base" ]
+}

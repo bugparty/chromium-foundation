@@ -22,3 +22,5 @@ The description of `80305a0dcc` explicitly warns that forcing CONNECT breaks reg
 | --- | --- | --- | --- |
 | `0001-enable-root-extra-deps.patch` | `src/BUILD.gn` | Connect existing `root_extra_deps` to `gn_all`; retain for independent targets. | Foundation GN generation and smoke in Debug and Release; full graph audit pending. |
 | `0002-gate-device-bound-key-dependency.patch` | `src/net/BUILD.gn` | Link `//components/unexportable_keys` only when device-bound sessions are enabled; retain provisionally. This avoids requiring absent crypto implementations when the feature is disabled, without adding an insecure provider. | Debug Foundation and upstream `naive` link; upstream HTTP/HTTPS proxy tests pass with device-bound sessions disabled. Enabled configuration remains untested. |
+
+| `0003-linux-file-path-watcher.patch` | `src/base/BUILD.gn` | Include the shared FilePathWatcher implementation for Linux without turning on Blink; retain provisionally. | Linux inotify path and readable descriptor tests passed in Debug and Release; clean Debug build passed. Other platforms remain unchanged and untested. |
