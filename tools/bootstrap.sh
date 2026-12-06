@@ -31,6 +31,11 @@ for component in protobuf perfetto; do
     cp "$root/src/third_party/$component/$name" "$target"
   done
 done
+for name in README.chromium src/LICENSE.TXT; do
+  target="$staging/tree/src/third_party/compiler-rt/$name"
+  [[ ! -e $target ]] || { echo "Refusing to overwrite $target" >&2; exit 1; }
+  cp "$root/src/third_party/compiler-rt/$name" "$target"
+done
 cd "$staging/tree/src"
 # NaïveProxy omits the Chromium HSTS preload input. Pin its exact revision and
 # verify the recorded content digest; this is not an archive-wide checksum.
