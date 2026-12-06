@@ -88,6 +88,7 @@ def main():
                 labels.append(path.relative_to(source).as_posix())
             except ValueError:
                 labels.append("project/" + path.relative_to(ROOT).as_posix())
+        labels.sort()
         sections.extend(("\n" + "=" * 78 + "\n",
                          "Source paths: " + ", ".join(labels) + "\n",
                          "SHA-256: " + digest + "\n\n",
