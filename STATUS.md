@@ -84,3 +84,7 @@ Phase 0 has a working upstream Release baseline. Phase 1 has a small Foundation 
 
 - Added a local HTTP/1.1 fixture and URLRequest lifecycle test. Debug and Release incremental builds and suites pass. Two sequential GETs to the same origin returned the same server-observed client port, demonstrating connection reuse in that case; three concurrent GETs reach a server-side barrier before any response is sent.
 - Two stalled requests are observed by the server and canceled by a caller-scheduled 200 ms delayed task. This exercises explicit cancellation and a caller-implemented deadline using the same mechanism. It does not test a reusable timeout API, cancellation during an active body read, completion-callback contracts after cancellation, or general concurrency/connection reuse. The 30-second outer test timeout bounds hangs.
+
+## Process group experiment (2026-12-06 UTC)
+
+- Debug and Release process tests create a child in a new process group using Chromium `LaunchOptions`, create one descendant in that group, send `SIGTERM` to the group, wait for the leader and verify the descendant no longer exists. The fixture deliberately has the leader handle SIGTERM and reap its own child. This validates the primitive under cooperative conditions, not arbitrary process-tree cleanup: descendants can change groups, ignore signals or become reparented, and process-group identifiers can be reused. No general-purpose process-tree adapter has been implemented.

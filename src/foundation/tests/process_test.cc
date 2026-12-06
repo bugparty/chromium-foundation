@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <signal.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -24,12 +25,46 @@
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 
+namespace {
+volatile sig_atomic_t group_child = -1;
+void GroupStop(int) {
+  int status;
+  while (waitpid(group_child, &status, 0) == -1 && errno == EINTR) {}
+  _exit(0);
+}
+}
+
 int main(int argc, char** argv) {
   base::AtExitManager at_exit;
   base::CommandLine::Init(argc, argv);
   const auto* command = base::CommandLine::ForCurrentProcess();
   const auto& args = command->GetArgs();
   if (!args.empty()) {
+    if (args[0] == "group") {
+      struct sigaction action = {};
+      action.sa_handler = GroupStop;
+      sigemptyset(&action.sa_mask);
+      CHECK_EQ(sigaction(SIGTERM, &action, nullptr), 0);
+      int ready[2];
+      CHECK_EQ(pipe(ready), 0);
+      pid_t child = fork();
+      CHECK_GE(child, 0);
+      if (child == 0) {
+        close(ready[0]);
+        signal(SIGTERM, SIG_DFL);
+        if (write(ready[1], "r", 1) != 1) _exit(1);
+        close(ready[1]);
+        for (;;) pause();
+      }
+      close(ready[1]);
+      char ready_byte;
+      CHECK_EQ(read(ready[0], &ready_byte, 1), 1);
+      close(ready[0]);
+      group_child = child;
+      std::printf("%d\n", child);
+      std::fflush(stdout);
+      for (;;) pause();
+    }
     if (args[0] == "sleep") {
       base::PlatformThread::Sleep(base::Seconds(30));
       return 0;
@@ -97,4 +132,29 @@ int main(int argc, char** argv) {
   errno = 0;
   CHECK_EQ(waitpid(sleeper.Pid(), nullptr, WNOHANG), -1);
   CHECK_EQ(errno, ECHILD);
+
+  base::ScopedFD group_read, group_write;
+  CHECK(base::CreatePipe(&group_read, &group_write));
+  base::CommandLine group(executable);
+  group.AppendArg("group");
+  base::LaunchOptions group_options;
+  group_options.new_process_group = true;
+  group_options.fds_to_remap.emplace_back(group_write.get(), STDOUT_FILENO);
+  base::Process leader = base::LaunchProcess(group, group_options);
+  CHECK(leader.IsValid());
+  group_write.reset();
+  char child_pid_buffer[32] = {};
+  CHECK_GT(read(group_read.get(), child_pid_buffer, sizeof(child_pid_buffer) - 1), 0);
+  int descendant = 0;
+  CHECK(base::StringToInt(std::string(child_pid_buffer).substr(
+                              0, std::string(child_pid_buffer).find('\n')),
+                          &descendant));
+  CHECK_GT(descendant, 0);
+  CHECK_EQ(getpgid(descendant), leader.Pid());
+  CHECK_EQ(kill(-leader.Pid(), SIGTERM), 0);
+  CHECK(leader.WaitForExitWithTimeout(base::Seconds(10), &exit_code));
+  CHECK_EQ(exit_code, 0);
+  errno = 0;
+  CHECK_EQ(kill(descendant, 0), -1);
+  CHECK_EQ(errno, ESRCH);
 }
