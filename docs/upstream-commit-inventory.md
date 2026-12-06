@@ -25,37 +25,37 @@ Classification: build infrastructure and implementation language reduction. Deci
 
 Files: `src/net/BUILD.gn`, `src/net/android/network_activation_request_stub.cc`, `src/net/android/network_library_stub.cc`, `src/net/android/radio_activity_tracker_stub.cc`, `src/net/base/BUILD.gn`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: platform compatibility (Android). Decision: **retain**; the stubs replace JNI-backed Android network APIs for the non-browser embedding configuration and their GN source selection is Android-specific. Linux Debug/Release builds remain unaffected; Android compilation and runtime behavior are untested.
 
 ## `47feb56f19657a640023c199e6fb448b9ccc3dae` android: base: Add Android stubs
 
 Files: `src/base/BUILD.gn`, `src/base/android/android_info_stub.cc`, `src/base/android/apk_info_stub.cc`, `src/base/android/application_status_listener_stub.cc`, `src/base/android/build_info_stub.cc`, `src/base/android/content_uri_utils_stub.cc`, `src/base/android/device_info_stub.cc`, `src/base/android/input_hint_checker.h`, `src/base/android/jni_android_stub.cc`, `src/base/android/sys_utils_stub.cc`, `src/base/android/virtual_document_path.cc`, `src/base/files/file_util_android.cc`, `src/base/message_loop/message_pump_android.cc`, `src/base/system/sys_info_android.cc`, `src/base/threading/platform_thread_android_stub.cc`, `src/base/uuid.h`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: platform compatibility (Android). Decision: **retain**; the commit supplies Android base/JNI stubs and adjusts Android file/path handling to support the reduced embedding build. Linux Debug/Release builds remain unaffected; these stubs are not a validated replacement for browser/JNI services on Android.
 
 ## `f4bda65dba3918afdc8e60e7a9e0f16b6460dc8d` android: third_party/jni_zero: Remove JNI functions
 
 Files: `src/third_party/jni_zero/BUILD.gn`, `src/third_party/jni_zero/jni_zero.cc`, `src/third_party/jni_zero/jni_zero.h`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: platform compatibility / dependency reduction (Android). Decision: **retain provisionally**; it removes JNI Zero function implementations and dependencies for the reduced Android build. No Linux impact was observed in clean builds; Android callers and linking have not been validated.
 
 ## `d69431f04cb96f21fcc1fa3f3053ea0e39f738a3` android: url: Remove Android
 
 Files: `src/url/BUILD.gn`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: platform compatibility (Android). Decision: **retain provisionally**; it changes the URL GN source selection to omit Android-only code in this configuration. Linux URL targets build and pass tests; Android URL behavior is untested.
 
 ## `063389d65f1b42abe672add1b01a0ebe8d2adb6e` android: build: Disable Android java templates
 
 Files: `src/build_overrides/build.gni`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: build infrastructure (Android). Decision: **retain provisionally**; disabling Android Java templates is consistent with this C++-only reduced build and does not affect Linux GN generation. No Android build validates the consequence for consumers that still require generated Java targets.
 
 ## `5e20f934244244a8ae51657f6efc05e9d7fcab2f` android: base: Fix build adding extra -latomic
 
 Files: `src/base/BUILD.gn`
 
-Classification, decision, justification and validation: **pending review**.
+Classification: platform compatibility (Android linking). Decision: **retain provisionally**; it adds the required atomic link dependency for Android Base. Linux clean Debug/Release builds pass and do not exercise this linker path; Android linking remains unverified.
 
 ## `682f1acc490abb3dea60a26e8260b58cd275131b` build: Disable build_with_chromium
 

@@ -5,7 +5,7 @@
 ### Progress snapshot
 
 - **Done:** pinned upstream/sysroot, original NaïveProxy Release baseline and smoke, independent GN targets, local runtime/filesystem/process/JSON/network/TLS/HTTP2 tests, staged extraction/update, ccache opt-in, and measured clean snapshot builds.
-- **In progress:** audit 92 NaïveProxy post-import commits against Chromium; 3 commits now have explicit dispositions and 89 remain pending. Security configuration and complete license review also remain open.
+- **In progress:** audit 92 NaïveProxy post-import commits against Chromium; 9 now have explicit dispositions and 83 remain pending. Security configuration and complete license review also remain open.
 - **Next:** continue the commit-by-commit audit, beginning with Android-only compatibility commits; then complete open tests, measurements and update-tool validation listed in `PLAN.md`.
 - **Latest commits:** `da33382` (initial upstream audit), `1b88d82` (latest extraction validation record), `5ce9a22` (optional ccache mode).
 - **Latest verified extraction:** `work/foundation-extracted-notices`; all 53,283 manifest entries verified. Clean Debug 1:53.31 and Release 1:58.67; full local suites and `gn check` passed. Details and limits: [docs/extraction.md](docs/extraction.md).
@@ -186,8 +186,13 @@ This progress summary does not replace the detailed evidence and limitations bel
 - Current inventory: 36 `README.chromium` records, 44 license paths and 38 distinct license texts, including Chromium, NaïveProxy, Clang and GN. The generated 374,545-byte `THIRD_PARTY_NOTICES` is explicitly labeled a review draft.
 - Distribution clearance remains blocked: the Debian sysroot archive is minimized and lacks complete per-package copyright metadata, and the all-component scope and other licensing obligations still need manual review. The notices file is not represented as complete.
 
-## Upstream commit audit progress
+## Upstream commit audit progress (initial pass)
 
 - Audited the pinned import's `.gitignore` commit as repository hygiene and retained it; it changes no compiled code or runtime behavior.
 - Audited `base: Remove Rust`: it removes Base/Crypto Rust targets and FFI, restores the C++ JSON parser and uses QUICHE's C++ Structured Headers parser. Foundation's JSON tests pass in Debug/Release; dedicated Structured Headers conformance tests and a complete Rust build-configuration audit remain open.
-- Updated `docs/upstream-commit-inventory.md` with these decisions and a scoped decision for the test/source-minimization commit. The inventory has 92 commits; only these three now have explicit decisions, so the overall downstream patch audit remains incomplete.
+- Updated `docs/upstream-commit-inventory.md` with these decisions and a scoped decision for the test/source-minimization commit. At this initial pass, 3 of 92 records had explicit decisions; the overall downstream patch audit remained incomplete.
+
+## Android-only compatibility commit audit (2026-12-06 UTC)
+
+- Reviewed six Android-specific commits: network/base stubs, JNI Zero reduction, URL Android source selection, Java-template disabling and the atomic link dependency. Retained them provisionally because they are scoped to Android compatibility or reduced-build configuration and do not modify Linux behavior.
+- Linux Debug/Release builds provide regression evidence only; Android build and runtime behavior remain explicitly unverified. The inventory now has decisions for 9 of 92 commits; 83 remain pending.
