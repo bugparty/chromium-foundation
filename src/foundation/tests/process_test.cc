@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/wait.h>
+#include <sys/prctl.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -51,6 +52,31 @@ int main(int argc, char** argv) {
       std::fputs("ok", stdout);
       std::fputs("error-stream", stderr);
       return 7;
+    }
+    if (args[0] == "orphan-pipe" || args[0] == "group-ignore") {
+      int ready[2];
+      CHECK_EQ(pipe(ready), 0);
+      pid_t child = fork();
+      CHECK_GE(child, 0);
+      if (child == 0) {
+        close(ready[0]);
+        if (args[0] == "group-ignore") signal(SIGTERM, SIG_IGN);
+        if (write(ready[1], "r", 1) != 1) _exit(1);
+        close(ready[1]);
+        if (args[0] == "orphan-pipe") {
+          base::PlatformThread::Sleep(base::Seconds(2));
+          _exit(0);
+        }
+        for (;;) pause();
+      }
+      close(ready[1]);
+      char b;
+      CHECK_EQ(read(ready[0], &b, 1), 1);
+      close(ready[0]);
+      std::printf("%d\n", child);
+      std::fflush(stdout);
+      if (args[0] == "orphan-pipe") return 0;
+      for (;;) pause();
     }
     if (args[0] == "flood") {
       std::string chunk(8192, 'x');
@@ -200,6 +226,41 @@ int main(int argc, char** argv) {
     CHECK_EQ(result.stdout_data, "ready");
     CHECK(result.termination_signal && *result.termination_signal == SIGKILL);
   }
+
+  // The test acts as a subreaper solely to avoid leaving fixture grandchildren.
+  CHECK_EQ(prctl(PR_SET_CHILD_SUBREAPER, 1), 0);
+  for (const char* mode : {"orphan-pipe", "group-ignore"}) {
+    base::CommandLine command(executable);
+    command.AppendArg(mode);
+    foundation::ProcessOptions opts;
+    opts.timeout = base::Milliseconds(300);
+    opts.termination_grace = base::Milliseconds(150);
+    auto start = base::TimeTicks::Now();
+    auto result = foundation::RunProcess(command, opts);
+    CHECK(result.launched);
+    CHECK_EQ(result.system_error, 0);
+    CHECK_LT(base::TimeTicks::Now() - start, base::Seconds(4));
+    int descendant = 0;
+    CHECK(base::StringToInt(result.stdout_data.substr(0, result.stdout_data.find('\n')),
+                            &descendant));
+    if (std::string(mode) == "orphan-pipe") {
+      CHECK(result.exit_code && *result.exit_code == 0);
+      CHECK(result.output_incomplete);
+      CHECK(!result.timed_out);
+    } else {
+      CHECK(result.timed_out && result.sent_sigkill);
+      CHECK(result.termination_signal && *result.termination_signal == SIGTERM);
+    }
+    int descendant_status = 0;
+    CHECK_EQ(waitpid(descendant, &descendant_status, 0), descendant);
+    if (std::string(mode) == "group-ignore") {
+      CHECK(WIFSIGNALED(descendant_status));
+      CHECK_EQ(WTERMSIG(descendant_status), SIGKILL);
+    } else {
+      CHECK(WIFEXITED(descendant_status));
+    }
+  }
+  CHECK_EQ(prctl(PR_SET_CHILD_SUBREAPER, 0), 0);
 
   base::ScopedFD group_read, group_write;
   CHECK(base::CreatePipe(&group_read, &group_write));
