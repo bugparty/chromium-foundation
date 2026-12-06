@@ -14,6 +14,8 @@ Status 2026-12-06: the engineering evidence below is gathered. **No lawyer or ot
 
 The project distributes **source only**, no built binaries. Questions 1 and 2 concern shipped executables, so they do not apply while that holds; they must be answered before any binary is distributed. The owner also answered question 1 as "sufficient" (everything is open source). These are owner decisions, not legal opinions.
 
+Question 2: not applicable while distribution is source-only (see above); no owner answer is needed until binaries are released.
+
 Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will not contain the Debian sysroot; it is a build-time input (pinned headers and libraries, not needed at run time) and is fetched from Chromium storage by digest at bootstrap. **Implemented 2026-12-06:** `tools/extract.py` excludes `src/build/linux/debian_bullseye_amd64-sysroot` (and ignores it in the manifest); `tools/extracted-build.sh` downloads it by the digest in `UPSTREAM.lock` on first build. A fresh snapshot verified 35,479 entries, built Release with the downloaded sysroot, passed `tools/test.sh release`, and still verified afterwards. Debug was not re-run on this snapshot.
 
 ## Questions for counsel
@@ -23,7 +25,7 @@ Question 3 decision (owner, 2026-12-06): option A. The distributed snapshot will
 2. `crtbeginS.o`, `crtendS.o` and `libgcc_s.so.1` come from GCC but the program is compiled by Clang. Does the GCC Runtime Library Exception 3.1 cover that ("Eligible Compilation Process"), or must the GPL-3.0 terms be met?
 3. If the extracted snapshot, with its 640-package sysroot, is ever redistributed, what is required for the packages not linked into binaries (source offers for GPL parts, the three missing copyright files)? The alternative recorded in the project plan is to not redistribute the sysroot and fetch it from Chromium storage at bootstrap.
 4. Which of the 36 listed components are actually compiled into which artifact, and does the notice file need to be trimmed or split per artifact?
-   **Owner question (2026-12-06): can Android support be trimmed?** Open. Android components are not compiled into Linux builds, so their notices could be dropped by generating `THIRD_PARTY_NOTICES` from the Linux link closure; source files are not removed (see the size breakdown in `docs/measurements.md`).
+   **Answer (owner, 2026-12-06): keep as is** (notices are not trimmed). Related owner question: can Android support be trimmed? Android components are not compiled into Linux builds, so their notices could be dropped by generating `THIRD_PARTY_NOTICES` from the Linux link closure; source files are not removed (see the size breakdown in `docs/measurements.md`).
 5. Is the BoringSSL notice set (OpenSSL, SSLeay, ISC-style texts) complete for binary redistribution?
    **Answer (owner, 2026-12-06): not considered; binaries are not distributed.** Must be answered before any binary release.
 
