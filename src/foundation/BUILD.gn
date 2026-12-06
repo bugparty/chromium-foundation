@@ -50,6 +50,12 @@ source_set("allocator") {
   deps = [ "//base/allocator/partition_allocator:partition_alloc" ]
 }
 
+executable("structured_headers_test") {
+  testonly = true
+  sources = [ "tests/structured_headers_test.cc" ]
+  deps = [ ":allocator", "//base", "//net" ]
+}
+
 executable("runtime_test") {
   testonly = true
   sources = [ "tests/runtime_test.cc" ]
