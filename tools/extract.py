@@ -10,6 +10,12 @@ import stat
 import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
+SYSROOT_DIR = "debian_bullseye_amd64-sysroot"
+# Fuchsia build support directories. Fuchsia sources listed unconditionally in
+# BUILD.gn files (BoringSSL, net, PartitionAlloc, Perfetto) are kept: removing them
+# breaks the Linux build, as tested 2026-12-06.
+PLATFORM_DIRS = {"build": {"fuchsia"}, "build/config": {"fuchsia"},
+                 "build/modules": {"fuchsia"}, "build/toolchain": {"fuchsia"}}
 
 
 def records(root):
@@ -19,6 +25,9 @@ def records(root):
         dirs[:] = [d for d in dirs if d != "__pycache__"]
         if here == root / "src":
             dirs[:] = [d for d in dirs if d != "out"]
+        rel_here = here.relative_to(root / "src").as_posix() if root / "src" in (here, *here.parents) else None
+        if rel_here in PLATFORM_DIRS:
+            dirs[:] = [d for d in dirs if d not in PLATFORM_DIRS[rel_here]]
         if here == root / "src/build/linux":
             # Downloaded at build time by extracted-build.sh; never part of the snapshot.
             dirs[:] = [d for d in dirs if d != SYSROOT_DIR]
@@ -39,9 +48,6 @@ def records(root):
                 result[rel] = {"sha256": digest.hexdigest(),
                                "executable": bool(path.stat().st_mode & stat.S_IXUSR)}
     return result
-
-
-SYSROOT_DIR = "debian_bullseye_amd64-sysroot"
 
 
 def main():
@@ -66,16 +72,17 @@ def main():
     if hashlib.sha256(net_build[offset:]).hexdigest() != "6c971c72bcb88513a34211361ad7e6fc8dd21869401e5105f544264713084bb8":
         raise SystemExit("NaïveProxy target changed; manual review required")
     destination.mkdir(parents=True, exist_ok=False)
-    def ignore(directory, names):
+    def ignore(directory, present):
         path = Path(directory).relative_to(source)
-        result = set()
+        skip = set()
         if path == Path('.'):
-            result.update({"out", "tmp", ".host_tool_cache"} & set(names))
+            skip |= {"out", "tmp", ".host_tool_cache"}
         if path == Path('build/linux'):
-            result.update({SYSROOT_DIR} & set(names))
+            skip.add(SYSROOT_DIR)
         if path == Path('net/tools'):
-            result.update({"naive"} & set(names))
-        return result
+            skip.add("naive")
+        skip |= PLATFORM_DIRS.get(path.as_posix(), set())
+        return skip & set(present)
     shutil.copytree(source, destination / "src", symlinks=True, ignore=ignore)
     # The exact reviewed target is last in this pinned BUILD.gn.
     (destination / "src/net/BUILD.gn").write_bytes(net_build[:offset] + b"\n")
@@ -89,7 +96,7 @@ def main():
         shutil.copy2(ROOT / name, destination / name)
     shutil.copytree(ROOT / "licenses", destination / "licenses")
     (destination / "EXTRACTION.json").write_text(json.dumps({
-        "schema": 1, "excluded": ["src/build/linux/" + SYSROOT_DIR, "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
+        "schema": 1, "excluded": ["src/build/linux/" + SYSROOT_DIR, "src/build/fuchsia", "src/build/config/fuchsia", "src/build/modules/fuchsia", "src/build/toolchain/fuchsia", "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
         "removed_target": "//net:naive (exact pinned target block)",
         "notice": "Experimental source snapshot. License inventory, security audit and host dependency pinning are incomplete.",
         "files": records(destination)}, sort_keys=True, indent=2) + "\n")

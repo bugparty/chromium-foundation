@@ -25,6 +25,10 @@ For faster incremental rebuilds, prefix either `extracted-build.sh` call with `F
 
 The extraction manifest records hashes for copied inputs and symlink targets. It detects accidental changes against that local manifest; it is not signed and does not establish provenance against a hostile edit to both files and manifest. `verify-source.py` separately validates tracked patches and selected restored inputs, pinned tool licenses and the generated `THIRD_PARTY_NOTICES` draft before extraction. Build outputs are excluded from the source snapshot and generated on first build.
 
+## Trimmed content
+
+The snapshot omits the Debian sysroot (see below) and the four Fuchsia build-support directories (`build/fuchsia`, `build/config/fuchsia`, `build/modules/fuchsia`, `build/toolchain/fuchsia`; 140 files). Fuchsia source files that BUILD.gn files list unconditionally (BoringSSL, `//net`, PartitionAlloc, Perfetto; about 90 files) are kept, because deleting them made Ninja fail on a missing input. The saving is about 1 MB; the point is a smaller surface. Other platforms (Android, Windows, macOS, iOS) were not trimmed: they are about 12% of files, and the same unconditional-listing problem is likely. Verified 2026-12-06: fresh snapshot of 35,341 entries, Release build and `tools/test.sh release` passed, manifest verified afterwards. Debug not re-run on this snapshot.
+
 ## Latest clean-snapshot validation
 
 The snapshot does **not** include the Debian sysroot (decision recorded in [license-review.md](license-review.md)); `extracted-build.sh` downloads it on first build, checked against the digest in `UPSTREAM.lock`, so the first build needs network access. The numbers below were measured on an earlier snapshot that did include it: it included the pinned Debian Bullseye amd64 sysroot under Chromium's normal source path. Its checksum is in `UPSTREAM.lock` and matches the pinned Chromium `sysroots.json`. The fresh snapshot contained 53,283 manifest entries. `verify-extraction.py` verified all 53,283 recorded inputs.
