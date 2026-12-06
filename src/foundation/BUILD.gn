@@ -16,3 +16,13 @@ executable("base_io_test") {
   sources = [ "tests/base_io_test.cc" ]
   deps = [ "//base" ]
 }
+
+executable("http_stream_test") {
+  testonly = true
+  sources = [ "tests/http_stream_test.cc" ]
+  deps = [
+    "//base",
+    "//net",
+    "//url",
+  ]
+}

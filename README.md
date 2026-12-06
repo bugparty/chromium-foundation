@@ -1,6 +1,6 @@
 # Chromium Foundation (early development)
 
-This repository is an incomplete Chromium-based C++ foundation experiment. It has a pinned NaïveProxy baseline, an independent GN smoke executable and initial JSON and filesystem tests. It is not an SDK release: security review, network integration, complete test coverage, reproducible host dependencies, update tooling and the third-party license inventory remain outstanding. See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
+This repository is an incomplete Chromium-based C++ foundation experiment. It has a pinned NaïveProxy baseline, an independent GN smoke executable and initial JSON, filesystem and local HTTP streaming tests. It is not an SDK release: security review, network integration, complete test coverage, reproducible host dependencies, update tooling and the third-party license inventory remain outstanding. See [STATUS.md](STATUS.md) and [PLAN.md](PLAN.md).
 
 On Linux x86-64, with the pinned NaïveProxy Git repository available at `references/naiveproxy`:
 
