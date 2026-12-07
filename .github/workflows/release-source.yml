@@ -4,8 +4,8 @@
 #   * foundation-prebuilt-<tag>-linux-x86_64.tar.zst: the prebuilt static libraries and headers
 #     for CMake consumers (see tools/make-package.py). This is binary distribution; the owner
 #     decided to publish it on 2026-12-06 (docs/license-review.md).
-# Not yet run on GitHub; expect to adjust disk cleanup and timings on the first run. No
-# caching is configured: bootstrap downloads the toolchain into a temporary directory.
+# Run on GitHub (workflow_dispatch) on 2026-12-06 and 2026-12-07; the tag-triggered publish
+# step ran for the first time with tag v0.1.0. ccache is restored via actions/cache.
 name: release-source
 
 on:
