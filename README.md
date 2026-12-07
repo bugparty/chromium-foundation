@@ -1,6 +1,32 @@
-# Chromium Foundation (engineering preview)
+# Chromium Foundation
 
-This repository is an incomplete Chromium-based C++ foundation experiment for Linux x86-64. It preserves Chromium source layout and GN, and adds an independent `//foundation:foundation_smoke_test` with runtime, filesystem, process, JSON, HTTP(S), TLS and incremental streaming fixtures. It is not a production SDK release: host dependencies are not fully pinned, the security and downstream patch audits are incomplete, `THIRD_PARTY_NOTICES` is still a review draft with unresolved toolchain/sysroot licensing, and HTTP/3 is unvalidated. See [STATUS.md](STATUS.md) for verified work and remaining gates.
+Use Chromium’s C++ libraries in your own Linux x86-64 program without building or running Chrome. For example, a command-line tool can use Chromium’s HTTP stack to fetch a URL and read the response as it arrives. The build excludes the browser, Blink, V8, and the browser UI.
+
+- `base` provides task scheduling, thread pools, file I/O, subprocesses, and JSON.
+- `net` provides HTTP, HTTPS, TLS, and incremental response reads.
+- `url` provides URL parsing and canonicalization through `GURL`.
+- `crypto` provides cryptographic primitives backed by BoringSSL.
+
+Your code calls Chromium’s C++ APIs directly. The build keeps the dependencies those libraries need and bundles them behind one CMake link target, `foundation::foundation`.
+
+## Try it in a standalone C++ program
+
+If you have a Foundation prebuilt package unpacked at `/path/to/package`, build the included URL-fetching example from this repository:
+
+```sh
+cmake -S examples/cmake-package-consumer -B build-consumer \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/package/cmake/FoundationToolchain.cmake \
+  -DCMAKE_PREFIX_PATH=/path/to/package
+cmake --build build-consumer
+./build-consumer/consumer https://example.com/
+```
+
+The example prints the HTTP status and response size. The package includes a static library and headers, and the toolchain file fetches the pinned Clang and Linux sysroot on first use. See the [example source](examples/cmake-consumer/main.cc) for runtime initialization and the [build guide](docs/build.md#prebuilt-package-for-cmake-consumers) for how to make a package or link your own CMake target. You can also [add a GN target](docs/architecture.md) and build alongside the Chromium libraries.
+
+## Project status
+
+This is an engineering preview for Linux x86-64. The project records clean Debug and Release source builds and a successful local build and run of the prebuilt-package example. Host dependencies are partly pinned, security and licensing reviews are ongoing, and HTTP/3 remains unvalidated. See [STATUS.md](STATUS.md) for verification details.
 
 ## Version policy
 
@@ -24,4 +50,4 @@ The scripts use versions in `UPSTREAM.lock`, keep working sources under `work/fo
 
 After preparing a source tree with the complete current patch set and both GN argument files, set `FOUNDATION_WORKTREE` explicitly when running `tools/extract.py`. Older prepared trees can be missing newer patches and are rejected. The extraction snapshot retains the broad dependency and toolchain closure, omits generated build outputs, and removes only the NaïveProxy application target and directory. See [the extraction guide](docs/extraction.md) for commands and the latest clean Debug/Release validation.
 
-The snapshot is not a small, portable binary SDK. See [consumer integration](docs/architecture.md) for GN target dependencies and Chromium runtime initialization. Consume Chromium targets directly; do not introduce a replacement CMake build or a duplicate wrapper library. Build and licensing limitations are documented in [STATUS.md](STATUS.md), [security.md](docs/security.md), and [upstream patches](docs/upstream-patches.md).
+The source snapshot retains Chromium’s GN build. The CMake integration links the static library produced by that build. See [security](docs/security.md) and [upstream patches](docs/upstream-patches.md) for details on the pinned source and downstream changes.
