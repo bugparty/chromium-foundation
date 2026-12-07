@@ -15,7 +15,7 @@
 #
 # Limits: Foundation is a source snapshot built with GN, not a system library. Your
 # program needs the pinned Clang, Chromium's libc++ and the flags in the package; it
-# must call foundation::InitializeAllocator() first in main. Release and Debug only.
+# must call foundation::InitializeAllocator() first in main. Release and Debug only (Debug = static debug build).
 
 set(_FOUNDATION_CMAKE_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
@@ -25,17 +25,29 @@ function(foundation_prepare)
     message(FATAL_ERROR "foundation_prepare: ROOT is required")
   endif()
   if(NOT F_CONFIG)
-    set(F_CONFIG Release)
+    # Follow CMAKE_BUILD_TYPE (Debug selects Debug; anything else, or unset, selects Release).
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+      set(F_CONFIG Debug)
+    else()
+      set(F_CONFIG Release)
+    endif()
   endif()
   if(NOT F_CONFIG STREQUAL "Release" AND NOT F_CONFIG STREQUAL "Debug")
     message(FATAL_ERROR "foundation_prepare: CONFIG must be Release or Debug")
   endif()
-  string(TOLOWER "${F_CONFIG}" _mode)
+  # Debug is the static (non-component) debug build, GN output directory DebugStatic.
+  if(F_CONFIG STREQUAL "Debug")
+    set(_mode debug-static)
+    set(_gn_config DebugStatic)
+  else()
+    set(_mode release)
+    set(_gn_config Release)
+  endif()
   get_filename_component(_root "${F_ROOT}" ABSOLUTE)
   if(NOT EXISTS "${_root}/tools/extracted-build.sh")
     message(FATAL_ERROR "${_root} is not an extracted Foundation snapshot (tools/extracted-build.sh is missing)")
   endif()
-  set(_out "${_root}/src/out/${F_CONFIG}")
+  set(_out "${_root}/src/out/${_gn_config}")
   if(NOT EXISTS "${_out}/obj/foundation/libfoundation_lib.a")
     message(STATUS "Foundation: building ${_root} (${F_CONFIG}); this can take many minutes")
     execute_process(

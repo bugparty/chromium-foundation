@@ -4,13 +4,16 @@ cmake_minimum_required(VERSION 3.20)
 #   cmake -S examples/cmake-consumer -B build -DFOUNDATION_ROOT=/path/to/snapshot
 # The first configure builds the snapshot (many minutes, needs network for the sysroot).
 set(FOUNDATION_ROOT "" CACHE PATH "Extracted Foundation snapshot")
-set(FOUNDATION_CONFIG Release CACHE STRING "Release or Debug")
+set(FOUNDATION_CONFIG "" CACHE STRING "Release or Debug; empty follows CMAKE_BUILD_TYPE")
 if(NOT FOUNDATION_ROOT)
   message(FATAL_ERROR "Set -DFOUNDATION_ROOT=/path/to/snapshot")
 endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/Foundation.cmake)
-foundation_prepare(ROOT ${FOUNDATION_ROOT} CONFIG ${FOUNDATION_CONFIG})  # before project()
+if(FOUNDATION_CONFIG)
+  set(FOUNDATION_CONFIG_ARGS CONFIG ${FOUNDATION_CONFIG})
+endif()
+foundation_prepare(ROOT ${FOUNDATION_ROOT} ${FOUNDATION_CONFIG_ARGS})  # before project()
 
 project(foundation_consumer CXX)
 foundation_import()

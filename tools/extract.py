@@ -80,7 +80,7 @@ def main():
         raise SystemExit("destination overlaps source tree")
     subprocess.run([str(ROOT / "tools/verify-source.py")],
                    env={**os.environ, "FOUNDATION_WORKTREE": str(tree)}, check=True)
-    for config in ("Debug", "Release"):
+    for config in ("Debug", "DebugStatic", "Release"):
         if not (tree / "src/out" / config / "args.gn").is_file():
             raise SystemExit(f"Missing validated {config} GN arguments")
     source = tree / "src"
@@ -107,7 +107,7 @@ def main():
     # The exact reviewed target is last in this pinned BUILD.gn.
     (destination / "src/net/BUILD.gn").write_bytes(net_build[:offset] + b"\n")
     (destination / "config").mkdir()
-    for config in ("Debug", "Release"):
+    for config in ("Debug", "DebugStatic", "Release"):
         shutil.copy2(source / "out" / config / "args.gn", destination / "config" / f"{config}.gn")
     (destination / "tools").mkdir()
     for name in ("extract.py", "extracted-build.sh", "verify-extraction.py", "test.sh", "lock-value.py"):

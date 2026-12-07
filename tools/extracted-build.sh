@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-case ${1:-} in debug) out=Debug;; release) out=Release;; *) echo "Usage: $0 debug|release" >&2; exit 2;; esac
+case ${1:-} in debug) out=Debug;; debug-static) out=DebugStatic;; release) out=Release;; *) echo "Usage: $0 debug|debug-static|release" >&2; exit 2;; esac
 python3 "$root/tools/verify-extraction.py"
 cd "$root/src"
 # The pinned Clang is a build input and is not part of the snapshot. Download it by the

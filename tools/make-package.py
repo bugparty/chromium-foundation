@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Build a relocatable prebuilt Foundation package from a built GN output directory.
+"""Build a relocatable prebuilt Foundation package from one or more built GN output directories.
 
-Usage: tools/make-package.py GN_OUT_DIR PACKAGE_DIR
+Usage: tools/make-package.py PACKAGE_DIR CONFIG=GN_OUT_DIR [CONFIG=GN_OUT_DIR ...]
 
-GN_OUT_DIR (e.g. work/snapshot/src/out/Release) must contain a build of
-//foundation:foundation_lib and foundation_smoke_test. PACKAGE_DIR must not exist.
+CONFIG is Release or Debug (the name the consumer selects with CMAKE_BUILD_TYPE); GN_OUT_DIR
+(e.g. work/snapshot/src/out/Release, or .../out/DebugStatic for Debug) must contain a build
+of //foundation:foundation_lib and foundation_smoke_test, made with is_component_build=false.
+PACKAGE_DIR must not exist. All GN output directories must come from the same source tree.
 
-Contents: static libraries (full archives), the headers needed to compile against them,
-FoundationConfig.cmake (imported target foundation::foundation), FoundationToolchain.cmake
-(downloads the pinned Clang and Debian sysroot by SHA-256), the project and third-party
-notices. Consumers must build with that Clang and sysroot; see docs/build.md.
+Contents: one set of static libraries (full archives) per CONFIG under lib/<CONFIG>/, the
+headers (source headers shared in include/, generated headers per config in
+include-<CONFIG>/), FoundationConfig.cmake (imported target foundation::foundation, picks
+the Debug set when CMAKE_BUILD_TYPE is Debug and Release otherwise),
+FoundationToolchain.cmake (downloads the pinned Clang and Debian sysroot by SHA-256), the
+project and third-party notices. Consumers must build with that Clang and sysroot; see
+docs/build.md.
 """
 import os
 import shutil
@@ -21,10 +26,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foundation_flags
 
 ROOT = Path(__file__).resolve().parent.parent
-out = Path(sys.argv[1]).resolve()
-pkg = Path(sys.argv[2]).resolve()
-src = out.parent.parent
-gen = out / "gen"
+pkg = Path(sys.argv[1]).resolve()
+outs = {}
+for arg in sys.argv[2:]:
+    name, _, path = arg.partition("=")
+    if name not in ("Release", "Debug") or not path or name in outs:
+        sys.exit(f"bad or repeated CONFIG=DIR argument: {arg}")
+    outs[name] = Path(path).resolve()
+if not outs:
+    sys.exit(__doc__)
+src = next(iter(outs.values())).parent.parent
+for o in outs.values():
+    if o.parent.parent != src:
+        sys.exit("all output directories must belong to the same source tree")
 ar = src / "third_party/llvm-build/Release+Asserts/bin/llvm-ar"
 if pkg.exists():
     sys.exit(f"{pkg} exists; refusing to overwrite")
@@ -35,35 +49,80 @@ def lock(key):
             return line.split("=", 1)[1]
     sys.exit(f"UPSTREAM.lock has no {key}")
 
-flags = foundation_flags.read_flags(out)
-
-# ---- libraries -------------------------------------------------------------
-lib = pkg / "lib"
-lib.mkdir(parents=True)
-shutil.copy2(out / "obj/foundation/libfoundation_lib.a", lib / "libfoundation_lib.a")
-for name, rel in (("libc++.a", "obj/buildtools/third_party/libc++/libc++.a"),
-                  ("libc++abi.a", "obj/buildtools/third_party/libc++abi/libc++abi.a")):
-    thin = out / rel
-    members = subprocess.run([str(ar), "t", str(thin)], capture_output=True, text=True, check=True).stdout.split()
-    resolved = []
-    for m in members:
-        for base in (out, src, thin.parent):
-            if (base / m).is_file():
-                resolved.append(str((base / m).resolve()))
-                break
-        else:
-            sys.exit(f"cannot find archive member {m} of {thin}")
-    subprocess.run([str(ar), "crs", str(lib / name), *resolved], check=True)
-for a in lib.glob("*.a"):
-    if a.read_bytes()[:8] == b"!<thin>\n":
-        sys.exit(f"{a} is a thin archive")
-
-# ---- headers ---------------------------------------------------------------
-inc = pkg / "include"
 HDR = {".h", ".hpp", ".hh", ".inc", ".inl", ".def", ".tcc", ".ipp"}
+count = 0
+
+# Foundation's own code has no RTTI, so a class that derives from one of its polymorphic
+# classes cannot be compiled with RTTI (its base has no typeinfo to link). -fno-rtti is
+# therefore the default for consumers; set the target property FOUNDATION_RTTI to ON to
+# allow RTTI in a target that does not derive from Foundation classes.
+RTTI_SWITCH = "$<$<NOT:$<BOOL:$<TARGET_PROPERTY:FOUNDATION_RTTI>>>:-fno-rtti>"
+
+def cm(items):
+    return ";".join(items).replace('"', '\\"')
+
+def package_config(name, out):
+    """Copies the libraries and generated headers of one configuration; returns its CMake block."""
+    global count
+    gen = out / "gen"
+    flags = foundation_flags.read_flags(out)
+    lib = pkg / "lib" / name
+    lib.mkdir(parents=True)
+    shutil.copy2(out / "obj/foundation/libfoundation_lib.a", lib / "libfoundation_lib.a")
+    for libname, rel in (("libc++.a", "obj/buildtools/third_party/libc++/libc++.a"),
+                         ("libc++abi.a", "obj/buildtools/third_party/libc++abi/libc++abi.a")):
+        thin = out / rel
+        members = subprocess.run([str(ar), "t", str(thin)], capture_output=True, text=True, check=True).stdout.split()
+        resolved = []
+        for m in members:
+            for base in (out, src, thin.parent):
+                if (base / m).is_file():
+                    resolved.append(str((base / m).resolve()))
+                    break
+            else:
+                sys.exit(f"cannot find archive member {m} of {thin}")
+        subprocess.run([str(ar), "crs", str(lib / libname), *resolved], check=True)
+    for a in lib.glob("*.a"):
+        if a.read_bytes()[:8] == b"!<thin>\n":
+            sys.exit(f"{a} is a thin archive")
+    genroot = pkg / f"include-{name}"
+    for dirpath, dirs, files in os.walk(gen):
+        rel = Path(dirpath).relative_to(gen)
+        for f in files:
+            if Path(f).suffix in HDR:
+                (genroot / rel).mkdir(parents=True, exist_ok=True)
+                shutil.copy2(Path(dirpath) / f, genroot / rel / f)
+                count += 1
+
+    def mapped(p):
+        try:
+            rel = Path(p).relative_to(gen).as_posix()
+            return "${_f_root}/include-%s" % name + ("" if rel == "." else "/" + rel)
+        except ValueError:
+            pass
+        try:
+            rel = Path(p).relative_to(src).as_posix()
+            return "${_f_root}/include" + ("" if rel == "." else "/" + rel)
+        except ValueError:
+            sys.exit(f"include path outside the tree: {p}")
+
+    inc_dirs = [mapped(p) for p in flags["includes"]]
+    options = list(flags["options"]) + ["-isystem" + mapped(p) for p in flags["isystem"]] + [RTTI_SWITCH]
+    libs = [f"${{_f_root}}/lib/{name}/libfoundation_lib.a", f"${{_f_root}}/lib/{name}/libc++.a",
+            f"${{_f_root}}/lib/{name}/libc++abi.a", *flags["sys_libs"]]
+    return f'''  set_target_properties(foundation::foundation PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "{cm(inc_dirs)}"
+    INTERFACE_COMPILE_DEFINITIONS "{cm(flags["defines"])}"
+    INTERFACE_COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CXX>:{cm(options)}>"
+    INTERFACE_LINK_OPTIONS "{cm(flags["link_opts"])}"
+    INTERFACE_LINK_LIBRARIES "{cm(libs)}")'''
+
+blocks = {name: package_config(name, out) for name, out in outs.items()}
+
+# ---- source headers (shared by all configurations) -------------------------
+inc = pkg / "include"
 SKIP_TOP = {"out", ".git"}
 SKIP_PREFIX = ("third_party/llvm-build", "build/linux/debian_bullseye_amd64-sysroot")
-count = 0
 for dirpath, dirs, files in os.walk(src):
     rel = Path(dirpath).relative_to(src).as_posix()
     dirs[:] = [d for d in dirs if not (rel == "." and d in SKIP_TOP)
@@ -77,45 +136,26 @@ for dirpath, dirs, files in os.walk(src):
 # libc++ headers have no file extension: copy those directories whole.
 for d in ("third_party/libc++/src/include", "third_party/libc++abi/src/include", "buildtools/third_party/libc++"):
     shutil.copytree(src / d, inc / d, dirs_exist_ok=True)
-# Generated headers live in a separate root at build time; merge them.
-for dirpath, dirs, files in os.walk(gen):
-    rel = Path(dirpath).relative_to(gen)
-    for f in files:
-        if Path(f).suffix in HDR:
-            (inc / rel).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(Path(dirpath) / f, inc / rel / f)
-            count += 1
 
-def mapped(p):
-    for base in (gen, src):
-        try:
-            return Path(p).relative_to(base).as_posix()
-        except ValueError:
-            pass
-    sys.exit(f"include path outside the tree: {p}")
-
-def cm(items):
-    return ";".join(items).replace('"', '\\"')
-
-inc_dirs = ["${_f_root}/include" + ("/" + mapped(p) if mapped(p) != "." else "") for p in flags["includes"]]
-options = list(flags["options"]) + ["-isystem${_f_root}/include/" + mapped(p) for p in flags["isystem"]]
-libs = ["${_f_root}/lib/libfoundation_lib.a", "${_f_root}/lib/libc++.a", "${_f_root}/lib/libc++abi.a", *flags["sys_libs"]]
-
+# ---- CMake package file ----------------------------------------------------
+default = "Release" if "Release" in blocks else "Debug"
+chain = ""
+if "Debug" in blocks and "Release" in blocks:
+    chain = f"if(CMAKE_BUILD_TYPE STREQUAL \"Debug\")\n{blocks['Debug']}\nelse()\n{blocks['Release']}\nendif()"
+else:
+    chain = blocks[default].replace("\n  ", "\n")
 cfg = pkg / "lib/cmake/Foundation"
 cfg.mkdir(parents=True)
 (cfg / "FoundationConfig.cmake").write_text(f'''# Generated by tools/make-package.py. Use with cmake/FoundationToolchain.cmake.
+# Configurations in this package: {", ".join(blocks)}. CMAKE_BUILD_TYPE=Debug selects the Debug
+# libraries (if present); anything else selects Release. Single-config generators only.
 get_filename_component(_f_root "${{CMAKE_CURRENT_LIST_DIR}}/../../.." ABSOLUTE)
 if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR NOT CMAKE_SYSROOT)
   message(FATAL_ERROR "Foundation needs its pinned Clang and Debian sysroot. Configure with -DCMAKE_TOOLCHAIN_FILE=${{_f_root}}/cmake/FoundationToolchain.cmake")
 endif()
 if(NOT TARGET foundation::foundation)
   add_library(foundation::foundation INTERFACE IMPORTED)
-  set_target_properties(foundation::foundation PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "{cm(inc_dirs)}"
-    INTERFACE_COMPILE_DEFINITIONS "{cm(flags["defines"])}"
-    INTERFACE_COMPILE_OPTIONS "$<$<COMPILE_LANGUAGE:CXX>:{cm(options)}>"
-    INTERFACE_LINK_OPTIONS "{cm(flags["link_opts"])}"
-    INTERFACE_LINK_LIBRARIES "{cm(libs)}")
+{chain}
 endif()
 set(Foundation_FOUND TRUE)
 ''')
@@ -162,9 +202,9 @@ for name in ("THIRD_PARTY_NOTICES", "LICENSE", "NAIVEPROXY-LICENSE"):
     shutil.copy2(ROOT / name, pkg / name)
 head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 (pkg / "PACKAGE-INFO.txt").write_text(
-    f"Chromium Foundation prebuilt package\\nproject commit: {head}\\n"
-    f"chromium: {lock('chromium_version')}\\nnaiveproxy commit: {lock('naiveproxy_commit')}\\n"
-    f"clang: {clang_rev}\\nsysroot sha256: {sysroot_sha}\\nbuilt from: {out.name}\\n"
-    "Linux x86-64 only. Consumers must use FoundationToolchain.cmake (pinned Clang and sysroot).\\n")
+    f"Chromium Foundation prebuilt package\nproject commit: {head}\n"
+    f"chromium: {lock('chromium_version')}\nnaiveproxy commit: {lock('naiveproxy_commit')}\n"
+    f"clang: {clang_rev}\nsysroot sha256: {sysroot_sha}\nconfigurations: {', '.join(blocks)}\n"
+    "Linux x86-64 only. Consumers must use FoundationToolchain.cmake (pinned Clang and sysroot).\n")
 size = sum(p.stat().st_size for p in pkg.rglob("*") if p.is_file())
 print(f"package {pkg}: {count} headers, {size/1048576:.0f} MiB")

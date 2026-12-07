@@ -7,7 +7,9 @@ import shlex
 import subprocess
 from pathlib import Path
 
-KEEP = ("-std=", "-fno-exceptions", "-fno-rtti", "-nostdinc++", "-fPIC", "-pthread", "-msse3",
+# -fno-exceptions and -fno-rtti are deliberately not passed on: they describe how Foundation
+# itself is compiled, and consumers (appended later on the command line) could not undo them.
+KEEP = ("-std=", "-nostdinc++", "-fPIC", "-pthread", "-msse3",
         "-fvisibility-inlines-hidden", "-fno-strict-aliasing", "-fno-strict-overflow",
         "-fno-delete-null-pointer-checks", "-fno-math-errno", "-ffp-contract=off",
         "-funwind-tables", "-fstack-protector", "-ftrivial-auto-var-init=pattern",

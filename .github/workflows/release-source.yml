@@ -55,6 +55,8 @@ jobs:
           ./tools/bootstrap.sh
           ./tools/build.sh debug
           ./tools/test.sh debug
+          ./tools/build.sh debug-static
+          ./tools/test.sh debug-static
           ./tools/build.sh release
           ./tools/test.sh release
           df -h /
@@ -65,11 +67,13 @@ jobs:
           python3 tools/extract.py work/snapshot
           python3 work/snapshot/tools/verify-extraction.py
 
-      - name: Build and test the extracted snapshot (Release)
+      - name: Build and test the extracted snapshot (Release and static Debug)
         run: |
           export FOUNDATION_WORKTREE="$PWD/work/snapshot"
           work/snapshot/tools/extracted-build.sh release
           work/snapshot/tools/test.sh release
+          work/snapshot/tools/extracted-build.sh debug-static
+          work/snapshot/tools/test.sh debug-static
           python3 work/snapshot/tools/verify-extraction.py
 
       - name: Package
@@ -79,8 +83,9 @@ jobs:
           tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_amd64-sysroot' \
               --exclude='snapshot/src/third_party/llvm-build' \
               -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME}-source.tar.zst"
-          # Prebuilt package from the Release build of the extracted snapshot.
-          python3 tools/make-package.py work/snapshot/src/out/Release work/foundation-prebuilt
+          # Prebuilt package with Release and (static) Debug libraries from the extracted snapshot.
+          python3 tools/make-package.py work/foundation-prebuilt \
+              Release=work/snapshot/src/out/Release Debug=work/snapshot/src/out/DebugStatic
           tar -C work -cf - foundation-prebuilt | zstd -19 -T0 -o "dist/foundation-prebuilt-${GITHUB_REF_NAME}-linux-x86_64.tar.zst"
           cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
           (cd dist && sha256sum * > SHA256SUMS)

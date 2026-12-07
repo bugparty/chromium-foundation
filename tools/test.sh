@@ -5,7 +5,7 @@ tree=${FOUNDATION_WORKTREE:-"$root/work/foundation"}
 for cmd in python3 openssl timeout; do
   command -v "$cmd" >/dev/null || { echo "Missing test prerequisite: $cmd" >&2; exit 1; }
 done
-case ${1:-debug} in debug) out=Debug;; release) out=Release;; *) echo "Usage: $0 [debug|release]" >&2; exit 2;; esac
+case ${1:-debug} in debug) out=Debug;; debug-static) out=DebugStatic;; release) out=Release;; *) echo "Usage: $0 [debug|debug-static|release]" >&2; exit 2;; esac
 timeout 30s "$tree/src/out/$out/foundation_smoke_test"
 timeout 30s "$tree/src/out/$out/base_io_test"
 timeout 30s "$tree/src/out/$out/runtime_test"

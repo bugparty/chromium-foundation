@@ -31,7 +31,7 @@ def commands(target):
 
 compile_cmd = commands("obj/foundation/foundation_smoke_test/foundation_smoke_test.o")
 defines, includes, options = [], [], []
-KEEP = ("-std=", "-fno-exceptions", "-fno-rtti", "-nostdinc++", "-fPIC", "-pthread", "-msse3",
+KEEP = ("-std=", "-nostdinc++", "-fPIC", "-pthread", "-msse3",
         "-fvisibility-inlines-hidden", "-fno-strict-aliasing", "-fno-strict-overflow",
         "-fno-delete-null-pointer-checks", "-fno-math-errno", "-ffp-contract=off",
         "-funwind-tables", "-fstack-protector", "-ftrivial-auto-var-init=pattern",
@@ -52,6 +52,8 @@ while i < len(compile_cmd):
     elif t.startswith(KEEP):
         options.append(t)
     i += 1
+# See RTTI_SWITCH in make-package.py.
+options.append("$<$<NOT:$<BOOL:$<TARGET_PROPERTY:FOUNDATION_RTTI>>>:-fno-rtti>")
 
 link_cmd = commands("foundation_smoke_test")
 link_opts, sys_libs = [], []

@@ -32,19 +32,23 @@ ctest --test-dir build --output-on-failure
 
 ## Prebuilt package for CMake consumers
 
-`tools/make-package.py GN_OUT_DIR PACKAGE_DIR` makes a relocatable package from a built `//foundation:foundation_lib`: three full static archives (`libfoundation_lib.a`, `libc++.a`, `libc++abi.a`), the headers (about 12,000 files, 132 MB uncompressed, about 34 MB compressed with the libraries), `FoundationConfig.cmake` and `FoundationToolchain.cmake`. The release workflow publishes it as `foundation-prebuilt-<tag>-linux-x86_64.tar.zst`.
+`tools/make-package.py PACKAGE_DIR Release=GN_OUT [Debug=GN_OUT]` makes a relocatable package from built `//foundation:foundation_lib` outputs. Both configurations are non-component (static) builds: Release is `out/Release`, Debug is `out/DebugStatic` (`tools/build.sh debug-static`: `is_debug=true is_component_build=false`; the ordinary `out/Debug` is a component build of shared libraries and cannot be packaged this way). The package holds `lib/<Config>/` with `libfoundation_lib.a`, `libc++.a`, `libc++abi.a` (full archives), the headers (`include/` shared, `include-<Config>/` generated headers per configuration, about 12,400 files), `FoundationConfig.cmake` and `FoundationToolchain.cmake`. The release workflow publishes it as `foundation-prebuilt-<tag>-linux-x86_64.tar.zst`. Measured on a local build (2026-12-06): 713 MiB unpacked, 76 MiB compressed; the Debug libraries are 533 MiB of that because they carry full debug information.
 
 ```sh
-cmake -S your-app -B build \
+cmake -S your-app -B build -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_TOOLCHAIN_FILE=/path/to/package/cmake/FoundationToolchain.cmake \
   -DCMAKE_PREFIX_PATH=/path/to/package
 # in your CMakeLists.txt: find_package(Foundation REQUIRED CONFIG)
 #                         target_link_libraries(app PRIVATE foundation::foundation)
 ```
 
-The toolchain file downloads the pinned Clang and Debian sysroot once into `~/.cache/foundation-toolchain` (override with `-DFOUNDATION_TOOLCHAIN_DIR`), checks both against SHA-256, and links with LLD. Your program must call `foundation::InitializeAllocator()` first in `main`. See `examples/cmake-package-consumer`. Tested 2026-12-06: built and run (HTTP 200, BackupRefPtr active) from a clean directory, then again after moving the package. Linux x86-64 only; Release configuration only; a Debug package was not tried; not tested on another distribution or a machine without a recent CMake (3.20 or newer is required, 3.18 for the archive extraction it uses).
+`CMAKE_BUILD_TYPE=Debug` selects the Debug libraries and anything else (including unset, `RelWithDebInfo`, `MinSizeRel`) selects Release; this happens in `find_package`, so only single-configuration generators (Ninja, Makefiles) work, not Visual Studio or Ninja Multi-Config. The toolchain file downloads the pinned Clang and Debian sysroot once into `~/.cache/foundation-toolchain` (override with `-DFOUNDATION_TOOLCHAIN_DIR`), checks both against SHA-256, and links with LLD. Your program must call `foundation::InitializeAllocator()` first in `main`. Examples: `examples/cmake-package-consumer` (a package on disk) and `examples/cmake-release-consumer` (downloads a release).
 
-`examples/cmake-consumer` is the other route: it builds the snapshot itself on first configure (`cmake/Foundation.cmake`), which takes much longer.
+**Exceptions and RTTI in your code.** `foundation::foundation` does not pass `-fno-exceptions`, so your code may throw. It passes `-fno-rtti` by default, because Foundation's own classes are built without RTTI: a class of yours that derives from one (for example `net::URLRequest::Delegate`) compiled with RTTI fails to link with `undefined symbol: typeinfo for ...`. A target that does not derive from Foundation classes can turn RTTI on with `set_target_properties(app PROPERTIES FOUNDATION_RTTI ON)`. Tested 2026-12-06 with a consumer that throws and uses `dynamic_cast`: with the property it builds and runs; without it `dynamic_cast` is rejected at compile time ("requires -frtti"); and the HTTP example (which derives from `URLRequest::Delegate`) builds and runs in both Release and Debug.
+
+Tested 2026-12-06 on the build machine (Fedora, local build, not the published release): the HTTP example built and ran (status 200, BackupRefPtr active) in Release and in Debug from the two-configuration package, and the Release package built and ran after being moved to another directory. Not tested: the two-configuration package as published by CI, other distributions, CMake older than 3.20 (3.18 is needed for the archive extraction), AddressSanitizer or other sanitizer builds of a consumer, and a Debug consumer mixed with the Release libraries (do not do this: the configurations differ in DCHECKs and libc++ hardening).
+
+`examples/cmake-consumer` is the other route: it builds the snapshot itself on first configure through `cmake/Foundation.cmake`, which takes much longer. `foundation_prepare` follows `CMAKE_BUILD_TYPE` (Debug builds `out/DebugStatic`) unless `CONFIG` is given; verified on 2026-12-06 with a Debug and a Release configure from an extracted snapshot. The repository's root `CMakeLists.txt` wrapper uses the same mapping, which was not run after this change.
 
 ## C++ runtime: exceptions and RTTI
 

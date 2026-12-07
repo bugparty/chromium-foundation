@@ -4,8 +4,9 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 tree=${FOUNDATION_WORKTREE:-"$root/work/foundation"}
 case ${1:-} in
   debug) out=Debug; mode='is_debug=true is_component_build=true' ;;
+  debug-static) out=DebugStatic; mode='is_debug=true is_component_build=false' ;;
   release) out=Release; mode='is_debug=false is_component_build=false symbol_level=0' ;;
-  *) echo "Usage: $0 debug|release" >&2; exit 2 ;;
+  *) echo "Usage: $0 debug|debug-static|release" >&2; exit 2 ;;
 esac
 FOUNDATION_WORKTREE="$tree" "$root/tools/verify-source.py"
 cd "$tree/src"
