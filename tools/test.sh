@@ -14,6 +14,7 @@ timeout 60s "$tree/src/out/$out/process_edge_test"
 timeout 30s "$tree/src/out/$out/watcher_test"
 timeout 30s "$tree/src/out/$out/hsts_test"
 timeout 30s "$tree/src/out/$out/brp_probe"
+timeout 30s "$tree/src/out/$out/exceptions_test"
 timeout 60s "$tree/src/out/$out/structured_headers_test" "$tree/src/foundation/tests/structured_headers_data" | tail -3
 python3 "$tree/src/foundation/tests/http_stream_fixture.py" "$tree/src/out/$out/http_stream_test"
 python3 "$tree/src/foundation/tests/http_lifecycle_fixture.py" "$tree/src/out/$out/http_lifecycle_test"

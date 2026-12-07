@@ -12,7 +12,7 @@ All three set `enable_backup_ref_ptr_support=false` and `enable_dangling_raw_ptr
 
 ## What was needed to build them
 
-- `patches/optional/0001-keep-libcxxabi-exceptions-for-sanitizers.patch`. NaïveProxy's "libc++: Disable exceptions and RTTI" commit builds libc++abi without exception support. Sanitizer builds then fail linking host tools (`protoc`, `cppgen_plugin`) with undefined `__cxa_begin_catch`/`__gxx_personality_v0` (ASan; with `is_ubsan=true`, the `vptr` check needs RTTI). The optional patch keeps the exception-enabled libc++abi when `is_asan`, `is_tsan` or `is_ubsan_security` is set. It is not applied to normal Foundation builds.
+- The optional libc++abi patch (`patches/optional/0001`) was removed on 2026-12-06: `patches/build/0004-restore-libcxx-exceptions-rtti.patch` now restores Chromium's default (libc++abi built with exceptions and RTTI) for every build, which is what that optional patch did for sanitizer builds. The sanitizer runs recorded here predate that change and used the optional patch; they were not repeated after it.
 - TSan needs `tools/memory/tsan_v2/ignores.txt`, which the reduced tree lacks. It was restored from the Chromium 154.0.8037.49 source archive into the scratch tree only; it is not in the repository's overlay.
 - `is_ubsan=true` (all UBSan checks including `vptr` for host tools) failed to link as described above and was not pursued; MSan was not tried.
 

@@ -46,3 +46,7 @@ The toolchain file downloads the pinned Clang and Debian sysroot once into `~/.c
 
 `examples/cmake-consumer` is the other route: it builds the snapshot itself on first configure (`cmake/Foundation.cmake`), which takes much longer.
 
+## C++ runtime: exceptions and RTTI
+
+NaïveProxy's commit b8d81e7ebd ("libc++: Disable exceptions and RTTI") builds libc++abi without exception support on non-Apple platforms. Foundation reverts it with `patches/build/0004-restore-libcxx-exceptions-rtti.patch`, so the bundled `libc++.a`/`libc++abi.a` behave like Chromium's own. Foundation's own code is still compiled with `-fno-exceptions -fno-rtti`; a consumer that wants to throw or use `dynamic_cast` compiles its own code with `-fexceptions -frtti`. `//foundation:exceptions_test` (run by `tools/test.sh`) checks throw/catch through several frames, rethrow, `dynamic_cast`, `typeid` and `std::bad_cast`; it passed on 2026-12-06 in a Release build. Not measured: binary size and speed change from the extra runtime objects, whether Debug builds and the sanitizer builds still pass, and whether prebuilt C++ libraries from other toolchains link (the `__Cr` namespace still prevents that).
+

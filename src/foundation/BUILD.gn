@@ -35,6 +35,22 @@ executable("public_tls_test") {
   deps = [ ":allocator", "//base", "//net", "//url" ]
 }
 
+executable("exceptions_test") {
+  testonly = true
+  sources = [ "tests/exceptions_test.cc" ]
+  deps = [ ":allocator", "//base" ]
+  # Only this program uses exceptions and RTTI; the rest of Foundation keeps Chromium's
+  # defaults. It proves the linked libc++/libc++abi runtime supports both.
+  configs -= [
+    "//build/config/compiler:no_exceptions",
+    "//build/config/compiler:no_rtti",
+  ]
+  configs += [
+    "//build/config/compiler:exceptions",
+    "//build/config/compiler:rtti",
+  ]
+}
+
 executable("brp_probe") {
   testonly = true
   sources = [ "tests/brp_probe.cc" ]

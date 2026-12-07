@@ -2,8 +2,7 @@
 # Builds one sanitizer configuration in a prepared/extracted Foundation tree and
 # runs the local suite under it. Usage: tools/sanitizer-check.sh TREE asan|tsan|ubsan
 # TREE is a source tree with src/ (for example work/foundation-extracted-current).
-# It edits TREE in place: applies patches/optional/0001 (libc++abi exceptions)
-# and, for tsan, expects src/tools/memory/tsan_v2/ignores.txt (not in the reduced tree;
+# For tsan it expects src/tools/memory/tsan_v2/ignores.txt (not in the reduced tree;
 # restore it from the Chromium 154.0.8037.49 source archive).
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -11,8 +10,6 @@ tree=$(cd "$1" && pwd); kind=${2:?asan|tsan|ubsan}
 case $kind in asan) flag=is_asan; out=ASAN;; tsan) flag=is_tsan; out=TSAN;; ubsan) flag=is_ubsan_security; out=UBSAN;; *) exit 2;; esac
 cd "$tree/src"
 [[ $kind != tsan || -f tools/memory/tsan_v2/ignores.txt ]] || { echo "missing tools/memory/tsan_v2/ignores.txt" >&2; exit 1; }
-patch -p1 -N --dry-run < "$root/patches/optional/0001-keep-libcxxabi-exceptions-for-sanitizers.patch" >/dev/null 2>&1 \
-  && patch -p1 < "$root/patches/optional/0001-keep-libcxxabi-exceptions-for-sanitizers.patch" || true
 targets="foundation_smoke_test base_io_test http_stream_test runtime_test process_test watcher_test http_lifecycle_test hsts_test public_tls_test structured_headers_test process_edge_test http_edge_test"
 deps=$(for t in $targets; do printf '"//foundation:%s", ' "$t"; done)
 mkdir -p "out/$out"

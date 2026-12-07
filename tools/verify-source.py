@@ -11,7 +11,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 TREE = Path(os.environ.get("FOUNDATION_WORKTREE", ROOT / "work/foundation")).resolve()
 PATCHES = ("build/0001-enable-root-extra-deps.patch", "build/0002-gate-device-bound-key-dependency.patch",
-           "build/0003-linux-file-path-watcher.patch", "network/0001-restore-http-proxy-tunneling.patch",
+           "build/0003-linux-file-path-watcher.patch", "build/0004-restore-libcxx-exceptions-rtti.patch",
+           "network/0001-restore-http-proxy-tunneling.patch",
            "network/0002-remove-rst-padding.patch")
 
 
