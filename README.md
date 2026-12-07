@@ -9,7 +9,53 @@ Use Chromium’s C++ libraries in your own Linux x86-64 program without building
 
 Your code calls Chromium’s C++ APIs directly. The build keeps the dependencies those libraries need and bundles them behind one CMake link target, `foundation::foundation`.
 
-## Try it in a standalone C++ program
+## Use Foundation in your CMake project
+
+Download `foundation-prebuilt-<tag>-linux-x86_64.tar.zst` from [GitHub Releases](https://github.com/bugparty/chromium-foundation/releases) and unpack it. In the commands below, `/path/to/foundation-prebuilt` is the extracted directory containing `cmake/`, `include/`, and `lib/`.
+
+For an existing executable, add `find_package(Foundation REQUIRED CONFIG)` and link its target to `foundation::foundation`. The imported target supplies the headers, compiler flags, and static libraries. Here's a complete two-file example you can put in a new directory.
+
+**`CMakeLists.txt`**
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(url_demo LANGUAGES CXX)
+
+find_package(Foundation REQUIRED CONFIG)
+add_executable(url_demo main.cc)
+target_link_libraries(url_demo PRIVATE foundation::foundation)
+```
+
+**`main.cc`**
+
+```cpp
+#include <cstdio>
+
+#include "foundation/allocator/foundation_allocator.h"
+#include "url/gurl.h"
+
+int main() {
+  foundation::InitializeAllocator();
+  const GURL url("https://EXAMPLE.com:443");
+  if (!url.is_valid())
+    return 1;
+  std::puts(url.spec().c_str());
+}
+```
+
+From that directory, configure a fresh build directory with the package's toolchain file. It selects the pinned Clang and Linux sysroot, downloading them on first use. `CMAKE_PREFIX_PATH` tells `find_package` where to look for Foundation.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/foundation-prebuilt/cmake/FoundationToolchain.cmake \
+  -DCMAKE_PREFIX_PATH=/path/to/foundation-prebuilt
+cmake --build build
+./build/url_demo
+```
+
+It prints `https://example.com/`. Call `foundation::InitializeAllocator()` first in your own `main()` as shown above.
+
+## Try the HTTP example
 
 If you have a Foundation prebuilt package unpacked at `/path/to/package`, build the included URL-fetching example from this repository:
 
