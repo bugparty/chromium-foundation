@@ -39,14 +39,14 @@ jobs:
           key: ccache-${{ runner.os }}-${{ hashFiles('UPSTREAM.lock', 'patches/**', 'src/foundation/**', 'tools/build.sh') }}
           restore-keys: ccache-${{ runner.os }}-
 
-      - name: Prepare machine (disk cleanup runs in the background while packages install)
+      - name: Prepare machine
         run: |
-          # Deleting the preinstalled toolchains takes minutes; do it alongside apt.
-          ( sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL ) &
-          cleanup=$!
+          # The runner has plenty of free disk (about 100 GB measured), so the cleanup of
+          # preinstalled toolchains is only a bonus: run it detached and do not wait for it.
+          # Its output is redirected so the step does not wait for the background process.
+          nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
           sudo apt-get update
           sudo apt-get install -y ccache ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
-          wait "$cleanup"
           df -h /
 
       - name: Bootstrap, build and test (Debug and Release)
