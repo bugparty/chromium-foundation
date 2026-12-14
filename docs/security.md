@@ -17,3 +17,8 @@ Evidence (Fedora 44 x86-64, extracted snapshot, Debug and Release, hand-copied o
 Dangling-pointer checks stay off: they are a debugging aid that aborts the process on a detected dangling `raw_ptr`, and enabling them in a shipped client would turn latent upstream bugs into crashes without being a memory-safety guarantee. An earlier Debug experiment showed they work when the full `PartitionAllocSupport` hooks are used; that is not what Foundation executables do.
 
 Not established: that BRP protects any particular Foundation code path (only the one probe scenario), performance or memory cost, the effect of `is_cronet_build=true` on other allocator features (`use_partition_alloc` is on by default via commit `88878d1`), and BRP under a sanitizer. `ConfigurePartitionsForTesting` is named for tests; if PartitionAlloc changes it, `brp_probe` and the in-function trap are the tripwires.
+
+## ICU (2026-12-13)
+
+Foundation links ICU 78.2 at the revision Chromium 154.0.8037.49 pins. ICU parses untrusted input here (host names, response headers in legacy charsets), and Chromium marks it security critical. Like the rest of this frozen snapshot it gets fixes only when the pin is updated. No fuzzing was run.
+

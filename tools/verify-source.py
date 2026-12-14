@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TREE = Path(os.environ.get("FOUNDATION_WORKTREE", ROOT / "work/foundation")).resolve()
 PATCHES = ("build/0001-enable-root-extra-deps.patch", "build/0002-gate-device-bound-key-dependency.patch",
            "build/0003-linux-file-path-watcher.patch", "build/0004-restore-libcxx-exceptions-rtti.patch",
+           "build/0005-add-base-i18n-for-net-and-url.patch",
            "network/0001-restore-http-proxy-tunneling.patch",
            "network/0002-remove-rst-padding.patch")
 
@@ -56,6 +57,12 @@ def main():
                  "perfetto/README.chromium", "compiler-rt/README.chromium", "compiler-rt/src/LICENSE.TXT"):
         if (ROOT / "src/third_party" / path).read_bytes() != (TREE / "src/third_party" / path).read_bytes():
             raise SystemExit(f"restored license differs: {path}")
+    wanted = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
+                                      str(ROOT / "UPSTREAM.lock"), "icu_tree_sha256"], text=True).strip()
+    actual = subprocess.check_output(["python3", str(ROOT / "tools/icu.py"), "digest",
+                                      str(TREE / "src/third_party/icu")], text=True).strip()
+    if actual != wanted:
+        raise SystemExit("ICU digest mismatch")
     for relative, key in (("licenses/clang/LLVM-LICENSE.TXT", "clang_license_sha256"),
                           ("licenses/gn/LICENSE", "gn_license_sha256")):
         wanted = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
@@ -78,7 +85,7 @@ def main():
                         str(TREE / "src"), str(generated)], check=True)
         if generated.read_bytes() != (ROOT / "THIRD_PARTY_NOTICES").read_bytes():
             raise SystemExit("THIRD_PARTY_NOTICES does not match the pinned source closure")
-    print("Pinned source, tracked patches, Foundation overlay, selected licenses, HSTS and Linux sysroot match")
+    print("Pinned source, tracked patches, Foundation overlay, selected licenses, HSTS, ICU and Linux sysroot match")
     print("Untracked files and downloaded toolchain bytes are not comprehensively verified by this check")
 
 

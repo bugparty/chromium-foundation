@@ -4,8 +4,10 @@ Use Chromium’s C++ libraries in your own Linux x86-64 program without building
 
 - `base` provides task scheduling, thread pools, file I/O, subprocesses, and JSON.
 - `net` provides HTTP, HTTPS, TLS, and incremental response reads.
-- `url` provides URL parsing and canonicalization through `GURL`.
+- `url` provides URL parsing and canonicalization through `GURL`, including internationalized domain names.
 - `crypto` provides cryptographic primitives backed by BoringSSL.
+
+ICU is linked in with its data, so there is no data file to ship or load. `net` uses it for legacy charsets such as GBK. `net::GetSuggestedFilename` and `net::GenerateFileName` need a `base::AtExitManager`, and on Linux a UTF-8 process locale (`setlocale(LC_ALL, "")`) to return non-ASCII names.
 
 Your code calls Chromium’s C++ APIs directly. The build keeps the dependencies those libraries need and bundles them behind one CMake link target, `foundation::foundation`.
 

@@ -34,6 +34,7 @@ git -C "$staging/tree" apply "$root/patches/build/0001-enable-root-extra-deps.pa
 git -C "$staging/tree" apply "$root/patches/build/0002-gate-device-bound-key-dependency.patch"
 git -C "$staging/tree" apply "$root/patches/build/0003-linux-file-path-watcher.patch"
 git -C "$staging/tree" apply "$root/patches/build/0004-restore-libcxx-exceptions-rtti.patch"
+git -C "$staging/tree" apply "$root/patches/build/0005-add-base-i18n-for-net-and-url.patch"
 git -C "$staging/tree" apply "$root/patches/network/0001-restore-http-proxy-tunneling.patch"
 git -C "$staging/tree" apply "$root/patches/network/0002-remove-rst-padding.patch"
 cp -a "$root/src/foundation" "$staging/tree/src/"
@@ -51,6 +52,8 @@ for name in README.chromium src/LICENSE.TXT; do
   cp "$root/src/third_party/compiler-rt/$name" "$target"
 done
 cd "$staging/tree/src"
+# NaïveProxy omits ICU. Fetch the revision its DEPS pins.
+python3 "$root/tools/icu.py" fetch "$staging/tree/src"
 # NaïveProxy omits the Chromium HSTS preload input. Pin its exact revision and
 # verify the recorded content digest; this is not an archive-wide checksum.
 curl --fail --location --retry 3 -o "$staging/hsts.b64" "https://chromium.googlesource.com/chromium/src/+/$chromium_commit/net/http/transport_security_state_static.json?format=TEXT"

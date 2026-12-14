@@ -4,6 +4,7 @@ import argparse
 import base64
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,6 +76,13 @@ def main():
         clang = clang_source_revision + "-" + match(r"^CLANG_SUB_REVISION = (\d+)", update, "Clang subrevision")
         clang_sha = match(r"'object_name': 'Linux_x64/clang-" + re.escape(clang) + r"\.tar\.xz',\s*'sha256sum': '([0-9a-f]{64})'", deps, "Clang digest")
         gn = match(r"'gn_version': 'git_revision:([0-9a-f]{40})'", deps, "GN revision")
+        spec = importlib.util.spec_from_file_location("icu", ROOT / "tools/icu.py")
+        icu = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(icu)
+        icu_commit = icu.deps_commit(deps)
+        with tempfile.TemporaryDirectory(prefix="foundation-icu-") as temp:
+            icu.fetch(icu_commit, temp)
+            icu_sha = icu.digest(temp)
         with urllib.request.urlopen(f"https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64/+/git_revision:{gn}", timeout=60) as response:
             gn_sha = hashlib.sha256(response.read()).hexdigest()
         with urllib.request.urlopen(f"https://chromium.googlesource.com/chromium/src/+/refs/tags/{version}?format=JSON", timeout=60) as response:
@@ -158,7 +167,8 @@ def main():
             f"chromium_git_commit={chromium_commit}\nhsts_preload_sha256={hsts_sha}\n"
             f"clang_license_url={clang_license_url.split('?')[0]}\nclang_license_sha256={hashlib.sha256(clang_license).hexdigest()}\n"
             f"gn_license_url={gn_license_url.split('?')[0]}\ngn_license_sha256={hashlib.sha256(gn_license).hexdigest()}\n"
-            f"linux_sysroot_arch=amd64\nlinux_sysroot_sha256={sysroot_sha}\n")
+            f"linux_sysroot_arch=amd64\nlinux_sysroot_sha256={sysroot_sha}\n"
+            f"icu_git_commit={icu_commit}\nicu_tree_sha256={icu_sha}\n")
         env = {**os.environ, "FOUNDATION_UPSTREAM_REPO": str(repo),
                "FOUNDATION_WORKTREE": str(dest / "source")}
         with log.open("w") as output:
