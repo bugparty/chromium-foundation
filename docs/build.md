@@ -2,7 +2,7 @@
 
 The current scripts require Linux x86-64, a pinned commit present in a local NaïveProxy Git repository, Git, curl, SHA-256 utilities, tar with xz, unzip, Python 3, OpenSSL CLI, GNU timeout, Ninja and pkg-config. Set `FOUNDATION_UPSTREAM_REPO` to a different local repository or `FOUNDATION_WORKTREE` to a new destination if needed.
 
-`tools/bootstrap.sh` clones the pinned commit to a staging directory, applies three build patches and two network patches, copies the Foundation overlay and restored license metadata, verifies the Clang archive using the SHA-256 in pinned upstream DEPS, downloads GN at its pinned CIPD Git revision, then installs the amd64 Debian Bullseye sysroot using the Chromium installer and the checksum in pinned `sysroots.json`. It checks the sysroot digest against `UPSTREAM.lock`, verifies the pinned Clang/GN license texts, and regenerates `THIRD_PARTY_NOTICES` from the retained source tree. The notices file is an explicit review draft with unresolved toolchain/sysroot obligations, not distribution clearance. Bootstrap retains staging archives and failed stages for inspection and will not overwrite an existing destination. The GN digest is locally derived and locked, not independently authenticated. It does not download or verify the Chromium source archive: the selected NaïveProxy Git snapshot already contains its reduced source tree.
+`tools/bootstrap.sh` clones the pinned commit to a staging directory, applies five build patches and two network patches, fetches the pinned ICU, copies the Foundation overlay and restored license metadata, verifies the Clang archive using the SHA-256 in pinned upstream DEPS, downloads GN at its pinned CIPD Git revision, then installs the amd64 Debian Bullseye sysroot using the Chromium installer and the checksum in pinned `sysroots.json`. It checks the sysroot digest against `UPSTREAM.lock`, verifies the pinned Clang/GN license texts, and regenerates `THIRD_PARTY_NOTICES` from the retained source tree. The notices file is an explicit review draft with unresolved toolchain/sysroot obligations, not distribution clearance. Bootstrap retains staging archives and failed stages for inspection and will not overwrite an existing destination. The GN digest is locally derived and locked, not independently authenticated. It does not download or verify the Chromium source archive: the selected NaïveProxy Git snapshot already contains its reduced source tree.
 
 The prepared tree is a snapshot of the overlay and patches at bootstrap time. The build refuses a changed overlay; prepare a new destination to pick up changes. Patch modifications likewise require preparing a new destination. These scripts are not an update mechanism and do not replace a working tree.
 
@@ -49,6 +49,18 @@ cmake -S your-app -B build -DCMAKE_BUILD_TYPE=Debug \
 Tested 2026-12-06 on the build machine (Fedora, local build, not the published release): the HTTP example built and ran (status 200, BackupRefPtr active) in Release and in Debug from the two-configuration package, and the Release package built and ran after being moved to another directory. Not tested: the two-configuration package as published by CI, other distributions, CMake older than 3.20 (3.18 is needed for the archive extraction), AddressSanitizer or other sanitizer builds of a consumer, and a Debug consumer mixed with the Release libraries (do not do this: the configurations differ in DCHECKs and libc++ hardening).
 
 `examples/cmake-consumer` is the other route: it builds the snapshot itself on first configure through `cmake/Foundation.cmake`, which takes much longer. `foundation_prepare` follows `CMAKE_BUILD_TYPE` (Debug builds `out/DebugStatic`) unless `CONFIG` is given; verified on 2026-12-06 with a Debug and a Release configure from an extracted snapshot. The repository's root `CMakeLists.txt` wrapper uses the same mapping, which was not run after this change.
+
+## ICU
+
+NaïveProxy removes ICU and compiles `net` and `url` against stubs that always fail: internationalized host names were invalid URLs, and a `WWW-Authenticate` challenge with a `realm` was rejected. Foundation builds with `use_platform_icu_alternatives=false` and `icu_use_data_file=false`, so Chromium's ICU implementations are used and the ICU data is linked into the binary.
+
+`tools/bootstrap.sh` runs `tools/icu.py fetch`, which takes ICU from `chromium/deps/icu.git` at `icu_git_commit` in `UPSTREAM.lock` (checked against the tree's `DEPS`) and installs only the build files, `source/common`, `source/i18n`, `source/stubdata` and `common/icudtl.dat`. `tools/verify-source.py` checks that subset against `icu_tree_sha256`.
+
+`patches/build/0005-add-base-i18n-for-net-and-url.patch` defines a `//base:i18n` with only what `net` and `url` need. Upstream's other `base/i18n` code (locale-aware formatting, break iteration, RTL, time zones) needs Rust and ICU4X and is not built.
+
+The full data file is linked. In a Release build on 2026-12-13, `foundation_smoke_test` went from 15.6 MB without ICU to 27.2 MB (unstripped). Filtering the data to what is used would shrink this; it has not been done.
+
+`//foundation:icu_test` (run by `tools/test.sh`) checks IDN hosts, Content-Disposition file names in UTF-8 and GBK, and Basic and Digest challenges with a realm.
 
 ## C++ runtime: exceptions and RTTI
 

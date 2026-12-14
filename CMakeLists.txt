@@ -57,7 +57,7 @@ add_custom_target(foundation_gn ALL
 # Imported executables for the programs the default build produces.
 foreach(_name foundation_smoke_test base_io_test http_stream_test runtime_test process_test
               watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe
-              structured_headers_test process_edge_test http_edge_test)
+              structured_headers_test process_edge_test http_edge_test icu_test)
   add_executable(foundation::${_name} IMPORTED GLOBAL)
   set_target_properties(foundation::${_name} PROPERTIES IMPORTED_LOCATION "${FOUNDATION_OUT}/${_name}")
 endforeach()

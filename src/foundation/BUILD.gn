@@ -143,3 +143,14 @@ static_library("foundation_lib") {
     "//url",
   ]
 }
+
+executable("icu_test") {
+  testonly = true
+  sources = [ "tests/icu_test.cc" ]
+  deps = [
+    ":allocator",
+    "//base",
+    "//net",
+    "//url",
+  ]
+}

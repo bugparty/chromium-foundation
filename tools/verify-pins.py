@@ -44,6 +44,12 @@ report("clang archive sha256", "AUTHORITATIVE", bool(m) and m.group(1) == lock["
        "matches DEPS at the pinned NaïveProxy commit" if m else "not found in DEPS")
 gm = re.search(r"'gn_version': 'git_revision:([0-9a-f]{40})'", deps)
 report("gn revision", "AUTHORITATIVE", bool(gm) and gm.group(1) == lock["gn_revision"], "matches DEPS gn_version")
+# ICU revision: published in DEPS. The digest of the installed subset is local.
+icu = re.search(r"/chromium/deps/icu\.git' \+ '@' \+ '([0-9a-f]{40})'", deps)
+report("icu revision", "AUTHORITATIVE", bool(icu) and icu.group(1) == lock["icu_git_commit"], "matches DEPS")
+icu_dir = args.worktree / "src/third_party/icu"
+got = subprocess.run(["python3", str(ROOT / "tools/icu.py"), "digest", str(icu_dir)], capture_output=True, text=True)
+report("icu tree sha256", "LOCAL", got.stdout.strip() == lock["icu_tree_sha256"], "recomputed from the worktree")
 # Sysroot digest: published in sysroots.json shipped in the source tree.
 sr = args.worktree / "src/build/linux/sysroot_scripts/sysroots.json"
 if sr.is_file():

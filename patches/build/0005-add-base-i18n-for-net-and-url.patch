@@ -1,0 +1,50 @@
+--- a/src/base/BUILD.gn
++++ b/src/base/BUILD.gn
+@@ -2520,6 +2520,31 @@
+   }
+ }
+ 
++# The part of upstream //base:i18n that //net and //url need. The rest depends on
++# Rust (ICU4X) and third_party/ced, which this tree does not have.
++component("i18n") {
++  output_name = "base_i18n"
++  sources = [
++    "i18n/case_conversion.cc",
++    "i18n/case_conversion.h",
++    "i18n/file_util_icu.cc",
++    "i18n/file_util_icu.h",
++    "i18n/i18n_constants.cc",
++    "i18n/i18n_constants.h",
++    "i18n/icu_string_conversions.cc",
++    "i18n/icu_string_conversions.h",
++    "i18n/string_compare.cc",
++    "i18n/string_compare.h",
++  ]
++  defines = [ "BASE_I18N_IMPLEMENTATION" ]
++  configs += [ "//build/config/compiler:wexit_time_destructors" ]
++  public_deps = [
++    ":base",
++    "//base/i18n:base_i18n_export",
++    "//third_party/icu",
++  ]
++}
++
+ # A separate source_set for this header to avoid circular dependencies.
+ source_set("compiler_specific") {
+   public = [ "compiler_specific.h" ]
+--- a/src/base/i18n/BUILD.gn
++++ b/src/base/i18n/BUILD.gn
+@@ -6,6 +6,8 @@
+   public = [ "base_i18n_export.h" ]
+ }
+ 
++# These targets need Rust, which this tree does not have.
++if (false) {
+ component("language_tag_no_icu") {
+   output_name = "language_tag_no_icu"
+   sources = [
+@@ -112,3 +114,4 @@
+     "//testing/gtest",
+   ]
+ }
++}
