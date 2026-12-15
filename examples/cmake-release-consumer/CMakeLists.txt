@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.20)
 # Override FOUNDATION_VERSION or FOUNDATION_PACKAGE_URL (any URL file(DOWNLOAD) accepts,
 # for example file:///...) to use another release. Pass -DFOUNDATION_PACKAGE_SHA256=<hash>
 # (from the release's SHA256SUMS) to have the download checked.
-set(FOUNDATION_VERSION "v0.1.0" CACHE STRING "Foundation release tag")
+set(FOUNDATION_VERSION "v0.2.1" CACHE STRING "Foundation release tag")
 set(FOUNDATION_PACKAGE_URL
     "https://github.com/bugparty/chromium-foundation/releases/download/${FOUNDATION_VERSION}/foundation-prebuilt-${FOUNDATION_VERSION}-linux-x86_64.tar.zst"
     CACHE STRING "Where to download the prebuilt package from")
@@ -42,3 +42,5 @@ project(foundation_release_consumer CXX)
 find_package(Foundation REQUIRED CONFIG)
 add_executable(consumer ../cmake-consumer/main.cc)
 target_link_libraries(consumer PRIVATE foundation::foundation)
+add_executable(icu_check ../cmake-consumer/icu_check.cc)
+target_link_libraries(icu_check PRIVATE foundation::foundation)
