@@ -92,6 +92,19 @@ jobs:
           ls -la dist
           ccache -s
 
+      # The package's include paths and definitions are only proven by building against it.
+      - name: Use the prebuilt package from CMake
+        run: |
+          package="$PWD/work/foundation-prebuilt"
+          for config in Release Debug; do
+            cmake -S examples/cmake-package-consumer -B "work/consumer-$config" -G Ninja \
+              -DCMAKE_BUILD_TYPE="$config" \
+              -DCMAKE_TOOLCHAIN_FILE="$package/cmake/FoundationToolchain.cmake" \
+              -DCMAKE_PREFIX_PATH="$package"
+            cmake --build "work/consumer-$config"
+            "work/consumer-$config/icu_check"
+          done
+
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/foundation-*.tar.zst

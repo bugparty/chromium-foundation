@@ -20,3 +20,5 @@ foundation_import()
 
 add_executable(consumer main.cc)
 target_link_libraries(consumer PRIVATE foundation::foundation)
+add_executable(icu_check icu_check.cc)
+target_link_libraries(icu_check PRIVATE foundation::foundation)
