@@ -1,6 +1,8 @@
 # Copyright 2026 Chromium Foundation contributors
 # Use of this source code is governed by a BSD-style license.
 
+# The CMake package takes its include paths and definitions from how this program is
+# compiled (tools/foundation_flags.py). The direct dependency on ICU puts ICU's there.
 executable("foundation_smoke_test") {
   sources = [ "foundation_smoke_test.cc" ]
   deps = [
@@ -8,6 +10,7 @@ executable("foundation_smoke_test") {
     "//base",
     "//crypto",
     "//net",
+    "//third_party/icu",
     "//url",
   ]
 }
