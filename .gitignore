@@ -4,5 +4,8 @@
 /foundation-*.log
 /foundation-compdb.json
 /foundation-compiler-deps.txt
+/docs/html/
+/docs/Doxyfile
+/docs/doxygen-warnings.log
 .idea/
 __pycache__/

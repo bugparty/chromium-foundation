@@ -1,0 +1,29 @@
+/**
+ * @namespace foundation
+ * Foundation overlay: allocator initialization and the Linux process helper.
+ */
+
+/**
+ * @namespace base
+ * Chromium base runtime: tasks, files, JSON, callbacks and process utilities.
+ */
+
+/**
+ * @namespace net
+ * Chromium network stack: URL requests, HTTP, TLS and related types.
+ */
+
+/**
+ * @namespace url
+ * URL parsing helpers used with GURL.
+ */
+
+/**
+ * @namespace crypto
+ * Cryptographic primitives backed by BoringSSL.
+ */
+
+/**
+ * @namespace crypto::hash
+ * Hashing entry points. Prefer Sha256 and Sha512 for new code.
+ */

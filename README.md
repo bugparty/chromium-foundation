@@ -72,6 +72,18 @@ cmake --build build-consumer
 
 The example prints the HTTP status and response size. The package includes a static library and headers, and the toolchain file fetches the pinned Clang and Linux sysroot on first use. See the [example source](examples/cmake-consumer/main.cc) for runtime initialization and the [build guide](docs/build.md#prebuilt-package-for-cmake-consumers) for how to make a package or link your own CMake target. You can also [add a GN target](docs/architecture.md) and build alongside the Chromium libraries.
 
+## Documentation
+
+Consumer guides are in [docs/README.md](docs/README.md): getting started, runtime setup, URLs, HTTP, Base, crypto, and the Foundation overlay. They follow Chromium’s Markdown documentation style.
+
+To compile an HTML API reference from the packaged headers, install Doxygen and run:
+
+```sh
+python3 tools/gen-docs.py --package /path/to/foundation-prebuilt
+```
+
+Open `docs/html/index.html`. The generator converts Chromium’s `//` header comments so Doxygen can publish them, and includes the Markdown guides as the narrative pages.
+
 ## Project status
 
 This is an engineering preview for Linux x86-64. The project records clean Debug and Release source builds and a successful local build and run of the prebuilt-package example. Host dependencies are partly pinned, security and licensing reviews are ongoing, and HTTP/3 remains unvalidated. See [STATUS.md](STATUS.md) for verification details.

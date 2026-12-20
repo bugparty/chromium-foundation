@@ -1,5 +1,8 @@
 # Architecture and GN consumer integration
 
+Consumer guides for URLs, HTTP, Base and process setup are indexed in [README.md](README.md). Generate the header API reference with `tools/gen-docs.py`.
+
+
 Chromium Foundation is a pinned Chromium source tree plus a small `//foundation` GN overlay and a reviewed patch set. Chromium's `//base`, `//net`, `//url`, `//crypto` and transitive third-party targets remain the implementation. The smoke executable demonstrates these targets; it is not a runtime library or an API wrapper. There is no stable binary ABI.
 
 ## Add a consumer target
