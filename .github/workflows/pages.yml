@@ -1,0 +1,62 @@
+# Builds the documentation site from the repository Markdown and the latest
+# prebuilt package headers, then deploys it to GitHub Pages.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Doxygen and zstd
+        run: sudo apt-get update && sudo apt-get install -y doxygen zstd
+
+      - name: Install Markdown renderer
+        run: python3 -m pip install --user markdown-it-py
+
+      - name: Download the latest prebuilt package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'foundation-prebuilt-*-linux-x86_64.tar.zst'
+          mkdir -p package
+          tar -xf foundation-prebuilt-*-linux-x86_64.tar.zst -C package
+          test -f package/foundation-prebuilt/include/url/gurl.h
+
+      - name: Generate the API reference
+        run: python3 tools/gen-docs.py --package package/foundation-prebuilt
+
+      - name: Build the Pages site
+        run: python3 tools/gen-site.py --api docs/html --output _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

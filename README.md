@@ -84,6 +84,8 @@ python3 tools/gen-docs.py --package /path/to/foundation-prebuilt
 
 Open `docs/html/index.html`. The generator converts Chromium’s `//` header comments so Doxygen can publish them, and includes the Markdown guides as the narrative pages.
 
+The same documents are published at [GitHub Pages](https://bugparty.github.io/chromium-foundation/). Build that site locally with `python3 tools/gen-site.py --api docs/html`.
+
 ## Project status
 
 This is an engineering preview for Linux x86-64. The project records clean Debug and Release source builds and a successful local build and run of the prebuilt-package example. Host dependencies are partly pinned, security and licensing reviews are ongoing, and HTTP/3 remains unvalidated. See [STATUS.md](STATUS.md) for verification details.

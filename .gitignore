@@ -7,5 +7,7 @@
 /docs/html/
 /docs/Doxyfile
 /docs/doxygen-warnings.log
+/_site/
+/package/
 .idea/
 __pycache__/
