@@ -9,11 +9,29 @@ compatible.
 CMake package
 -------------
 
-Unpack `foundation-prebuilt-<tag>-linux-x86_64.tar.zst`. The directory
-contains `cmake/`, `include/`, `include-<Config>/` and `lib/`.
+CMake downloads the current release package from its URL. Fetch it
+before `project()`, because the package toolchain selects the pinned
+Clang and Linux sysroot. The first configure also downloads that
+toolchain into `~/.cache/foundation-toolchain`.
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
+
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
+include(FetchContent)
+FetchContent_Declare(
+  foundation
+  URL https://github.com/bugparty/chromium-foundation/releases/download/v0.2.1/foundation-prebuilt-v0.2.1-linux-x86_64.tar.zst
+  URL_HASH SHA256=af8b2f19c7bcb917572566e0826719b2bf8f488b561636222766f9f5d4bb832b
+)
+FetchContent_MakeAvailable(foundation)
+
+set(CMAKE_TOOLCHAIN_FILE "${foundation_SOURCE_DIR}/cmake/FoundationToolchain.cmake")
+list(APPEND CMAKE_PREFIX_PATH "${foundation_SOURCE_DIR}")
+
 project(url_demo LANGUAGES CXX)
 
 find_package(Foundation REQUIRED CONFIG)
@@ -37,9 +55,7 @@ int main() {
 ```
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=/path/to/foundation-prebuilt/cmake/FoundationToolchain.cmake \
-  -DCMAKE_PREFIX_PATH=/path/to/foundation-prebuilt
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/url_demo
 ```

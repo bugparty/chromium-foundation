@@ -1,26 +1,46 @@
 # Chromium Foundation
 
-Use Chromium’s C++ libraries in your own Linux x86-64 program without building or running Chrome. For example, a command-line tool can use Chromium’s HTTP stack to fetch a URL and read the response as it arrives. The build excludes the browser, Blink, V8, and the browser UI.
+Use Chromium’s C++ libraries in your own program without building or shiping the whole Chromium. For example, a command-line tool can use Chromium’s HTTP stack to fetch a URL and read the response as it arrives.
+
+## what is included
 
 - `base` provides task scheduling, thread pools, file I/O, subprocesses, and JSON.
 - `net` provides HTTP, HTTPS, TLS, and incremental response reads.
 - `url` provides URL parsing and canonicalization through `GURL`, including internationalized domain names.
 - `crypto` provides cryptographic primitives backed by BoringSSL.
 
-ICU is linked in with its data, so there is no data file to ship or load. `net` uses it for legacy charsets such as GBK. `net::GetSuggestedFilename` and `net::GenerateFileName` need a `base::AtExitManager`, and on Linux a UTF-8 process locale (`setlocale(LC_ALL, "")`) to return non-ASCII names.
+## what is not included
+The build excludes the browser, Blink, V8, and the browser UI.
 
+
+# how to use it
 Your code calls Chromium’s C++ APIs directly. The build keeps the dependencies those libraries need and bundles them behind one CMake link target, `foundation::foundation`.
 
+Documentation: [https://bugparty.github.io/chromium-foundation/](https://bugparty.github.io/chromium-foundation/)
 ## Use Foundation in your CMake project
 
-Download `foundation-prebuilt-<tag>-linux-x86_64.tar.zst` from [GitHub Releases](https://github.com/bugparty/chromium-foundation/releases) and unpack it. In the commands below, `/path/to/foundation-prebuilt` is the extracted directory containing `cmake/`, `include/`, and `lib/`.
-
-For an existing executable, add `find_package(Foundation REQUIRED CONFIG)` and link its target to `foundation::foundation`. The imported target supplies the headers, compiler flags, and static libraries. Here's a complete two-file example you can put in a new directory.
+CMake downloads the current release package from its URL. Fetch it before `project()`, because the package toolchain selects the pinned Clang and Linux sysroot. The first configure also downloads that toolchain into `~/.cache/foundation-toolchain`. After that, `find_package(Foundation REQUIRED CONFIG)` supplies the headers, compiler flags, and static libraries for `foundation::foundation`. Here's a complete two-file example you can put in a new directory. Linux x86-64 only.
 
 **`CMakeLists.txt`**
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
+
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
+include(FetchContent)
+FetchContent_Declare(
+  foundation
+  URL https://github.com/bugparty/chromium-foundation/releases/download/v0.2.1/foundation-prebuilt-v0.2.1-linux-x86_64.tar.zst
+  URL_HASH SHA256=af8b2f19c7bcb917572566e0826719b2bf8f488b561636222766f9f5d4bb832b
+)
+FetchContent_MakeAvailable(foundation)
+
+set(CMAKE_TOOLCHAIN_FILE "${foundation_SOURCE_DIR}/cmake/FoundationToolchain.cmake")
+list(APPEND CMAKE_PREFIX_PATH "${foundation_SOURCE_DIR}")
+
 project(url_demo LANGUAGES CXX)
 
 find_package(Foundation REQUIRED CONFIG)
@@ -45,12 +65,10 @@ int main() {
 }
 ```
 
-From that directory, configure a fresh build directory with the package's toolchain file. It selects the pinned Clang and Linux sysroot, downloading them on first use. `CMAKE_PREFIX_PATH` tells `find_package` where to look for Foundation.
+From that directory:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=/path/to/foundation-prebuilt/cmake/FoundationToolchain.cmake \
-  -DCMAKE_PREFIX_PATH=/path/to/foundation-prebuilt
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/url_demo
 ```
@@ -59,32 +77,31 @@ It prints `https://example.com/`. Call `foundation::InitializeAllocator()` first
 
 ## Try the HTTP example
 
-If you have a Foundation prebuilt package unpacked at `/path/to/package`, build the included URL-fetching example from this repository:
+Clone this repository and build the included URL-fetching example. Its CMakeLists downloads the same release package:
 
 ```sh
-cmake -S examples/cmake-package-consumer -B build-consumer \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=/path/to/package/cmake/FoundationToolchain.cmake \
-  -DCMAKE_PREFIX_PATH=/path/to/package
+cmake -S examples/cmake-release-consumer -B build-consumer -DCMAKE_BUILD_TYPE=Release
 cmake --build build-consumer
 ./build-consumer/consumer https://example.com/
 ```
 
-The example prints the HTTP status and response size. The package includes a static library and headers, and the toolchain file fetches the pinned Clang and Linux sysroot on first use. See the [example source](examples/cmake-consumer/main.cc) for runtime initialization and the [build guide](docs/build.md#prebuilt-package-for-cmake-consumers) for how to make a package or link your own CMake target. You can also [add a GN target](docs/architecture.md) and build alongside the Chromium libraries.
+The example prints the HTTP status and response size. See the [example source](examples/cmake-consumer/main.cc) for runtime initialization and the [build guide](docs/build.md#prebuilt-package-for-cmake-consumers) for how to make a package or link your own CMake target. You can also [add a GN target](docs/architecture.md) and build alongside the Chromium libraries.
 
 ## Documentation
 
-Consumer guides are in [docs/README.md](docs/README.md): getting started, runtime setup, URLs, HTTP, Base, crypto, and the Foundation overlay. They follow Chromium’s Markdown documentation style.
+The published docs are at [https://bugparty.github.io/chromium-foundation/](https://bugparty.github.io/chromium-foundation/). That site has the guides, project notes, and the generated API reference.
 
-To compile an HTML API reference from the packaged headers, install Doxygen and run:
+The same pages live in this repository under [docs/README.md](docs/README.md). To rebuild the HTML API reference from packaged headers, install Doxygen and run:
 
 ```sh
 python3 tools/gen-docs.py --package /path/to/foundation-prebuilt
 ```
 
-Open `docs/html/index.html`. The generator converts Chromium’s `//` header comments so Doxygen can publish them, and includes the Markdown guides as the narrative pages.
+Open `docs/html/index.html`. To rebuild the Pages site locally:
 
-The same documents are published at [GitHub Pages](https://bugparty.github.io/chromium-foundation/). Build that site locally with `python3 tools/gen-site.py --api docs/html`.
+```sh
+python3 tools/gen-site.py --api docs/html
+```
 
 ## Project status
 
