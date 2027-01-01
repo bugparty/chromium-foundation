@@ -1,0 +1,89 @@
+# Checks that a change still builds. Release only, so it stays short: x86-64 is built and
+# tested, arm64 is cross-compiled, and both are packaged and used from CMake. The full set
+# (static Debug, the snapshot build, arm64 tests on arm64) runs in release-source.yml.
+# Runs on main too: a pull request can only restore ccache entries saved on main or by itself.
+name: ci
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.cpu }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x64, out: Release }
+          - { cpu: arm64, out: Release-arm64 }
+    env:
+      FOUNDATION_CCACHE: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ci-${{ matrix.cpu }}-${{ hashFiles('UPSTREAM.lock', 'patches/**', 'src/foundation/**', 'tools/build.sh') }}
+          restore-keys: ccache-ci-${{ matrix.cpu }}-
+
+      - name: Prepare machine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
+
+      # Bootstrap rewrites THIRD_PARTY_NOTICES, so a stale committed copy shows up as a diff.
+      - name: Bootstrap
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          ./tools/bootstrap.sh
+          git diff --exit-code --stat -- THIRD_PARTY_NOTICES
+
+      - name: Build
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          ./tools/build.sh release ${{ matrix.cpu }}
+          ccache -s
+
+      - name: Test
+        if: matrix.cpu == 'x64'
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          ./tools/test.sh release
+
+      - name: Extract and verify the snapshot
+        if: matrix.cpu == 'x64'
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          # extract.py also copies the Debug configurations' GN arguments.
+          FOUNDATION_GEN_ONLY=1 ./tools/build.sh debug
+          FOUNDATION_GEN_ONLY=1 ./tools/build.sh debug-static
+          python3 tools/extract.py work/snapshot
+          python3 work/snapshot/tools/verify-extraction.py
+
+      - name: Package and use it from CMake
+        run: |
+          python3 tools/make-package.py work/foundation-prebuilt "Release=work/input/src/out/${{ matrix.out }}"
+          package="$PWD/work/foundation-prebuilt"
+          cmake -S examples/cmake-package-consumer -B work/consumer -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$package/cmake/FoundationToolchain.cmake" \
+            -DCMAKE_PREFIX_PATH="$package"
+          cmake --build work/consumer
+          if [[ "${{ matrix.cpu }}" == x64 ]]; then work/consumer/icu_check; fi
