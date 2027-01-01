@@ -237,3 +237,5 @@ This progress summary does not replace the detailed evidence and limitations bel
 
 - 2026-12-13 ICU: Foundation now links ICU 78.2 (see the ICU section of `docs/build.md`). Run from a clean copy of the working tree: bootstrap; build and test in Debug, static Debug and Release; `audit-deps.py`; extraction and verification; snapshot build and test (Release, static Debug); package; the package consumer in Release and Debug. ASan and UBSan runs of the snapshot reported nothing. Not run: TSan, `tools/update.py` against a release, and the CI workflow. `THIRD_PARTY_NOTICES` now includes ICU; its license has not had human review.
 
+- 2026-12-31 arm64: Linux arm64 is cross-compiled on x86-64 (`build.sh`/`extracted-build.sh`/`test.sh` take `arm64`), with an aarch64 prebuilt package. Run locally: x86-64 builds and tests, extraction, arm64 Release and static Debug from the snapshot, the package consumer, and the arm64 suite under QEMU user emulation. The release workflow runs the suite on an arm64 runner. Not run: 16 KiB or 64 KiB page kernels, sanitizers on arm64, native builds on arm64 (not supported).
+

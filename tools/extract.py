@@ -10,7 +10,7 @@ import stat
 import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
-SYSROOT_DIR = "debian_bullseye_amd64-sysroot"
+SYSROOT_DIRS = ("debian_bullseye_amd64-sysroot", "debian_bullseye_arm64-sysroot")
 # Platform directories left out of the snapshot: Fuchsia, Android, iOS and Cronet
 # build support, and mobile-only source directories. Each entry was removed in a
 # scratch copy and the Linux build still generated, checked and built (2026-12-06).
@@ -50,7 +50,7 @@ def records(root):
             dirs[:] = [d for d in dirs if d not in PLATFORM_DIRS[rel_here]]
         if here == root / "src/build/linux":
             # Downloaded at build time by extracted-build.sh; never part of the snapshot.
-            dirs[:] = [d for d in dirs if d != SYSROOT_DIR]
+            dirs[:] = [d for d in dirs if d not in SYSROOT_DIRS]
         if here == root:
             files = [f for f in files if f != "EXTRACTION.json"]
         for name in sorted(dirs + files):
@@ -98,7 +98,7 @@ def main():
         if path == Path('.'):
             skip |= {"out", "tmp", ".host_tool_cache"}
         if path == Path('build/linux'):
-            skip.add(SYSROOT_DIR)
+            skip.update(SYSROOT_DIRS)
         if path == Path('net/tools'):
             skip.add("naive")
         skip |= PLATFORM_DIRS.get(path.as_posix(), set())
@@ -110,13 +110,14 @@ def main():
     for config in ("Debug", "DebugStatic", "Release"):
         shutil.copy2(source / "out" / config / "args.gn", destination / "config" / f"{config}.gn")
     (destination / "tools").mkdir()
-    for name in ("extract.py", "extracted-build.sh", "verify-extraction.py", "test.sh", "lock-value.py"):
+    for name in ("extract.py", "extracted-build.sh", "fetch-sysroot.sh", "verify-extraction.py",
+                 "test.sh", "lock-value.py"):
         shutil.copy2(ROOT / "tools" / name, destination / "tools" / name)
     for name in ("LICENSE", "NAIVEPROXY-LICENSE", "UPSTREAM.lock", "THIRD_PARTY_NOTICES"):
         shutil.copy2(ROOT / name, destination / name)
     shutil.copytree(ROOT / "licenses", destination / "licenses")
     (destination / "EXTRACTION.json").write_text(json.dumps({
-        "schema": 1, "excluded": ["src/build/linux/" + SYSROOT_DIR, *[f"src/{k}/{n}" for k, v in sorted(PLATFORM_DIRS.items()) for n in sorted(v)], "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
+        "schema": 1, "excluded": [*["src/build/linux/" + d for d in SYSROOT_DIRS], *[f"src/{k}/{n}" for k, v in sorted(PLATFORM_DIRS.items()) for n in sorted(v)], "src/net/tools/naive", "src/out", "src/tmp", "src/.host_tool_cache"],
         "removed_target": "//net:naive (exact pinned target block)",
         "notice": "Experimental source snapshot. License inventory, security audit and host dependency pinning are incomplete.",
         "files": records(destination)}, sort_keys=True, indent=2) + "\n")

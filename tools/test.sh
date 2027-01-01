@@ -5,7 +5,10 @@ tree=${FOUNDATION_WORKTREE:-"$root/work/foundation"}
 for cmd in python3 openssl timeout; do
   command -v "$cmd" >/dev/null || { echo "Missing test prerequisite: $cmd" >&2; exit 1; }
 done
-case ${1:-debug} in debug) out=Debug;; debug-static) out=DebugStatic;; release) out=Release;; *) echo "Usage: $0 [debug|debug-static|release]" >&2; exit 2;; esac
+usage="Usage: $0 [debug|debug-static|release] [x64|arm64]"
+case ${1:-debug} in debug) out=Debug;; debug-static) out=DebugStatic;; release) out=Release;; *) echo "$usage" >&2; exit 2;; esac
+# arm64 tests need an arm64 machine (or an emulator registered to run arm64 programs).
+case ${2:-x64} in x64) ;; arm64) out=$out-arm64;; *) echo "$usage" >&2; exit 2;; esac
 timeout 30s "$tree/src/out/$out/foundation_smoke_test"
 timeout 30s "$tree/src/out/$out/base_io_test"
 timeout 30s "$tree/src/out/$out/runtime_test"

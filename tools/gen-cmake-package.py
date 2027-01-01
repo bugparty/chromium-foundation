@@ -35,7 +35,7 @@ KEEP = ("-std=", "-nostdinc++", "-fPIC", "-pthread", "-msse3",
         "-fvisibility-inlines-hidden", "-fno-strict-aliasing", "-fno-strict-overflow",
         "-fno-delete-null-pointer-checks", "-fno-math-errno", "-ffp-contract=off",
         "-funwind-tables", "-fstack-protector", "-ftrivial-auto-var-init=pattern",
-        "-fno-omit-frame-pointer", "-fcomplete-member-pointers", "--target=", "--sysroot=")
+        "-fno-omit-frame-pointer", "-fcomplete-member-pointers", "-mbranch-protection=", "--target=", "--sysroot=")
 i = 1
 while i < len(compile_cmd):
     t = compile_cmd[i]

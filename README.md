@@ -19,7 +19,7 @@ Your code calls Chromium’s C++ APIs directly. The build keeps the dependencies
 Documentation: [https://bugparty.github.io/chromium-foundation/](https://bugparty.github.io/chromium-foundation/)
 ## Use Foundation in your CMake project
 
-CMake downloads the current release package from its URL. Fetch it before `project()`, because the package toolchain selects the pinned Clang and Linux sysroot. The first configure also downloads that toolchain into `~/.cache/foundation-toolchain`. After that, `find_package(Foundation REQUIRED CONFIG)` supplies the headers, compiler flags, and static libraries for `foundation::foundation`. Here's a complete two-file example you can put in a new directory. Linux x86-64 only.
+CMake downloads the current release package from its URL. Fetch it before `project()`, because the package toolchain selects the pinned Clang and Linux sysroot. The first configure also downloads that toolchain into `~/.cache/foundation-toolchain`. After that, `find_package(Foundation REQUIRED CONFIG)` supplies the headers, compiler flags, and static libraries for `foundation::foundation`. Here's a complete two-file example you can put in a new directory. It targets Linux x86-64; for arm64 see [below](#build-for-arm64).
 
 **`CMakeLists.txt`**
 
@@ -103,9 +103,13 @@ Open `docs/html/index.html`. To rebuild the Pages site locally:
 python3 tools/gen-site.py --api docs/html
 ```
 
+## Build for arm64
+
+From v0.3.0 each release also has a `foundation-prebuilt-<tag>-linux-aarch64.tar.zst` package. Use its URL (and its hash from the release's `SHA256SUMS`) in place of the x86-64 one. You still build on x86-64: Chromium publishes no arm64 Linux Clang, so the package's toolchain cross-compiles, and configuring it on an arm64 machine stops with an error. Copy the program to the arm64 machine to run it.
+
 ## Project status
 
-This is an engineering preview for Linux x86-64. The project records clean Debug and Release source builds and a successful local build and run of the prebuilt-package example. Host dependencies are partly pinned, security and licensing reviews are ongoing, and HTTP/3 remains unvalidated. See [STATUS.md](STATUS.md) for verification details.
+This is an engineering preview for Linux x86-64 and arm64 (cross-compiled on x86-64). The project records clean Debug and Release source builds and a successful local build and run of the prebuilt-package example. Host dependencies are partly pinned, security and licensing reviews are ongoing, and HTTP/3 remains unvalidated. See [STATUS.md](STATUS.md) for verification details.
 
 ## Version policy
 

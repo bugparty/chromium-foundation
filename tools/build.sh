@@ -6,13 +6,21 @@ case ${1:-} in
   debug) out=Debug; mode='is_debug=true is_component_build=true' ;;
   debug-static) out=DebugStatic; mode='is_debug=true is_component_build=false' ;;
   release) out=Release; mode='is_debug=false is_component_build=false symbol_level=0' ;;
-  *) echo "Usage: $0 debug|debug-static|release" >&2; exit 2 ;;
+  *) echo "Usage: $0 debug|debug-static|release [x64|arm64]" >&2; exit 2 ;;
+esac
+# arm64 is cross-compiled on x86-64 into out/<Config>-arm64.
+cpu=${2:-x64}
+case $cpu in
+  x64) ;;
+  arm64) out=$out-arm64; mode+=' target_cpu="arm64"' ;;
+  *) echo "Usage: $0 debug|debug-static|release [x64|arm64]" >&2; exit 2 ;;
 esac
 FOUNDATION_WORKTREE="$tree" "$root/tools/verify-source.py"
 cd "$tree/src"
 commit=$(python3 "$root/tools/lock-value.py" "$root/UPSTREAM.lock" naiveproxy_commit)
 [[ $commit =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid pinned commit" >&2; exit 1; }
 [[ $(git -C "$tree" rev-parse HEAD) == "$commit" ]] || { echo 'Unexpected upstream revision' >&2; exit 1; }
+[[ $cpu != arm64 ]] || "$root/tools/fetch-sysroot.sh" . arm64
 cc_wrapper=
 case ${FOUNDATION_CCACHE:-0} in
   0) ;;
@@ -56,6 +64,8 @@ enable_dangling_raw_ptr_checks=false
 use_clang_modules=false
 use_cfi_icall=false"
 ./gn/out/gn gen "out/$out" --args="$args"
+# FOUNDATION_GEN_ONLY=1 stops here. tools/extract.py only needs out/<Config>/args.gn.
+[[ ${FOUNDATION_GEN_ONLY:-0} != 1 ]] || exit 0
 ./gn/out/gn check "out/$out" //foundation:foundation_smoke_test
 ./gn/out/gn check "out/$out" //foundation:base_io_test
 ./gn/out/gn check "out/$out" //foundation:http_stream_test

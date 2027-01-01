@@ -13,7 +13,7 @@ KEEP = ("-std=", "-nostdinc++", "-fPIC", "-pthread", "-msse3",
         "-fvisibility-inlines-hidden", "-fno-strict-aliasing", "-fno-strict-overflow",
         "-fno-delete-null-pointer-checks", "-fno-math-errno", "-ffp-contract=off",
         "-funwind-tables", "-fstack-protector", "-ftrivial-auto-var-init=pattern",
-        "-fno-omit-frame-pointer", "-fcomplete-member-pointers", "--target=")
+        "-fno-omit-frame-pointer", "-fcomplete-member-pointers", "-mbranch-protection=", "--target=")
 LINK_KEEP = ("-nostdlib++", "-fuse-ld=lld", "-Wl,--gc-sections", "-Wl,-z,defs", "-Wl,--as-needed",
              "-Wl,-z,noexecstack", "-Wl,-z,relro", "-Wl,-z,now", "-Wl,--undefined-version")
 
