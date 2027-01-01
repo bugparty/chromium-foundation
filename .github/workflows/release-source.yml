@@ -6,7 +6,12 @@
 #     binary distribution; the owner decided to publish it on 2026-12-06 (docs/license-review.md).
 # The arm64 libraries are cross-compiled on x86-64 (Chromium publishes no arm64 Linux Clang)
 # from the same snapshot that is published, then tested on an arm64 runner.
-# Jobs: snapshot (x86-64) -> arm64-build (x86-64) -> arm64-test (arm64) -> publish (tags only).
+# Jobs:
+#   source-snapshot (x86-64): bootstrap, build and test the work tree, extract the snapshot.
+#   x64-build (x86-64):       build, test and package the snapshot.
+#   arm64-build (x86-64):     cross-build and package the same snapshot; arm64-test (arm64)
+#                             then runs its programs.
+#   publish (tags only).
 # ccache is restored via actions/cache.
 name: release-source
 
@@ -19,7 +24,7 @@ permissions:
   contents: read
 
 jobs:
-  snapshot:
+  source-snapshot:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
@@ -71,28 +76,81 @@ jobs:
           python3 tools/extract.py work/snapshot
           python3 work/snapshot/tools/verify-extraction.py
 
-      - name: Build and test the extracted snapshot (Release and static Debug)
-        run: |
-          export FOUNDATION_WORKTREE="$PWD/work/snapshot"
-          work/snapshot/tools/extracted-build.sh release
-          work/snapshot/tools/test.sh release
-          work/snapshot/tools/extracted-build.sh debug-static
-          work/snapshot/tools/test.sh debug-static
-          python3 work/snapshot/tools/verify-extraction.py
-
-      - name: Package
+      - name: Package the source snapshot
         run: |
           mkdir dist
           # Build outputs are not part of the snapshot.
           tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_*-sysroot' \
               --exclude='snapshot/src/third_party/llvm-build' \
               -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME//\//-}-source.tar.zst"
-          # Prebuilt package with Release and (static) Debug libraries from the extracted snapshot.
+          cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
+          ls -la dist
+          ccache -s
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/foundation-*.tar.zst
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-source
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+
+  x64-build:
+    needs: source-snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      FOUNDATION_CCACHE: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 4G
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same key as source-snapshot, which has just saved it: these are the same sources.
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('UPSTREAM.lock', 'patches/**', 'src/foundation/**', 'tools/build.sh') }}
+          restore-keys: ccache-${{ runner.os }}-
+
+      - name: Prepare machine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache ninja-build pkg-config openssl unzip xz-utils zstd curl python3
+
+      # Build from the snapshot that will be published.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-source
+          path: source
+
+      - name: Build and test the snapshot (Release and static Debug)
+        run: |
+          mkdir work
+          tar -xf source/foundation-snapshot-*-source.tar.zst -C work
+          export FOUNDATION_WORKTREE="$PWD/work/snapshot"
+          work/snapshot/tools/extracted-build.sh release
+          work/snapshot/tools/test.sh release
+          work/snapshot/tools/extracted-build.sh debug-static
+          work/snapshot/tools/test.sh debug-static
+          python3 work/snapshot/tools/verify-extraction.py
+          df -h /
+
+      - name: Package
+        run: |
+          mkdir dist
+          # Prebuilt package with Release and (static) Debug libraries from the snapshot.
           python3 tools/make-package.py work/foundation-prebuilt \
               Release=work/snapshot/src/out/Release Debug=work/snapshot/src/out/DebugStatic
           tar -C work -cf - foundation-prebuilt | zstd -19 -T0 -o "dist/foundation-prebuilt-${GITHUB_REF_NAME//\//-}-linux-x86_64.tar.zst"
-          cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
-          ls -la dist
           ccache -s
 
       # The package's include paths and definitions are only proven by building against it.
@@ -120,7 +178,7 @@ jobs:
           if-no-files-found: error
 
   arm64-build:
-    needs: snapshot
+    needs: source-snapshot
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
@@ -149,13 +207,13 @@ jobs:
       # Build from the snapshot that will be published, not from a second bootstrap.
       - uses: actions/download-artifact@v4
         with:
-          name: dist-x86_64
-          path: x86_64
+          name: dist-source
+          path: source
 
       - name: Cross-build the snapshot for arm64 (Release and static Debug)
         run: |
           mkdir work
-          tar -xf x86_64/foundation-snapshot-*-source.tar.zst -C work
+          tar -xf source/foundation-snapshot-*-source.tar.zst -C work
           work/snapshot/tools/extracted-build.sh release arm64
           work/snapshot/tools/extracted-build.sh debug-static arm64
           python3 work/snapshot/tools/verify-extraction.py
@@ -240,7 +298,7 @@ jobs:
           bundle/consumer/icu_check-Debug
 
   publish:
-    needs: [snapshot, arm64-build, arm64-test]
+    needs: [source-snapshot, x64-build, arm64-build, arm64-test]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:
