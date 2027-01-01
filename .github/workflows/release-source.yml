@@ -7,7 +7,8 @@
 # The arm64 libraries are cross-compiled on x86-64 (Chromium publishes no arm64 Linux Clang)
 # from the same snapshot that is published, then tested on an arm64 runner.
 # Jobs:
-#   source-snapshot (x86-64): bootstrap, build and test the work tree, extract the snapshot.
+#   source-snapshot (x86-64): bootstrap, generate the GN arguments, extract the snapshot.
+#                             Nothing is compiled here.
 #   x64-build (x86-64):       build, test and package the snapshot.
 #   arm64-build (x86-64):     cross-build and package the same snapshot; arm64-test (arm64)
 #                             then runs its programs.
@@ -26,10 +27,63 @@ permissions:
 jobs:
   source-snapshot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write      # build provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare machine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config unzip xz-utils zstd curl git python3
+
+      # extract.py checks the work tree against the pins and takes the three sets of GN
+      # arguments from it. The snapshot is what ships, so it is compiled and tested from there.
+      - name: Bootstrap and generate the GN arguments
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          ./tools/bootstrap.sh
+          for config in debug debug-static release; do
+            FOUNDATION_GEN_ONLY=1 ./tools/build.sh "$config"
+          done
+
+      - name: Extract and verify the snapshot
+        run: |
+          export FOUNDATION_WORKTREE="$PWD/work/input"
+          python3 tools/extract.py work/snapshot
+          python3 work/snapshot/tools/verify-extraction.py
+
+      - name: Package the source snapshot
+        run: |
+          mkdir dist
+          # Build outputs are not part of the snapshot.
+          tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_*-sysroot' \
+              --exclude='snapshot/src/third_party/llvm-build' \
+              -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME//\//-}-source.tar.zst"
+          cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
+          ls -la dist
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/foundation-*.tar.zst
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-source
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+
+  x64-build:
+    needs: source-snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
       attestations: write
     env:
       # ccache is keyed on the preprocessed source, flags and compiler, so a hit is the
@@ -55,76 +109,8 @@ jobs:
           # Its output is redirected so the step does not wait for the background process.
           nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
           sudo apt-get update
-          sudo apt-get install -y ccache ninja-build pkg-config openssl unzip xz-utils zstd curl git python3
-          df -h /
-
-      - name: Bootstrap, build and test (Debug and Release)
-        run: |
-          export FOUNDATION_WORKTREE="$PWD/work/input"
-          ./tools/bootstrap.sh
-          ./tools/build.sh debug
-          ./tools/test.sh debug
-          ./tools/build.sh debug-static
-          ./tools/test.sh debug-static
-          ./tools/build.sh release
-          ./tools/test.sh release
-          df -h /
-
-      - name: Extract and verify the snapshot
-        run: |
-          export FOUNDATION_WORKTREE="$PWD/work/input"
-          python3 tools/extract.py work/snapshot
-          python3 work/snapshot/tools/verify-extraction.py
-
-      - name: Package the source snapshot
-        run: |
-          mkdir dist
-          # Build outputs are not part of the snapshot.
-          tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_*-sysroot' \
-              --exclude='snapshot/src/third_party/llvm-build' \
-              -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME//\//-}-source.tar.zst"
-          cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
-          ls -la dist
-          ccache -s
-
-      - uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/foundation-*.tar.zst
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-source
-          path: dist/
-          compression-level: 0
-          if-no-files-found: error
-
-  x64-build:
-    needs: source-snapshot
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-    env:
-      FOUNDATION_CCACHE: "1"
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 4G
-    steps:
-      - uses: actions/checkout@v4
-
-      # The same key as source-snapshot, which has just saved it: these are the same sources.
-      - name: Restore ccache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-${{ runner.os }}-${{ hashFiles('UPSTREAM.lock', 'patches/**', 'src/foundation/**', 'tools/build.sh') }}
-          restore-keys: ccache-${{ runner.os }}-
-
-      - name: Prepare machine
-        run: |
-          sudo apt-get update
           sudo apt-get install -y ccache ninja-build pkg-config openssl unzip xz-utils zstd curl python3
+          df -h /
 
       # Build from the snapshot that will be published.
       - uses: actions/download-artifact@v4
@@ -132,7 +118,9 @@ jobs:
           name: dist-source
           path: source
 
-      - name: Build and test the snapshot (Release and static Debug)
+      # Only the static configurations, which the package holds. The component Debug build
+      # (extracted-build.sh debug) still works from the snapshot but is not run here.
+      - name: Build and test the snapshot (static Debug and Release)
         run: |
           mkdir work
           tar -xf source/foundation-snapshot-*-source.tar.zst -C work

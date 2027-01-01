@@ -43,8 +43,9 @@ for o in outs.values():
         sys.exit("all output directories must belong to the same source tree")
 
 def target_cpu(out):
-    m = re.search(r'\btarget_cpu\s*=\s*"(\w+)"', (out / "args.gn").read_text())
-    return m.group(1) if m else "x64"
+    args = re.sub(r"#.*", "", (out / "args.gn").read_text())  # GN comments
+    values = re.findall(r'\btarget_cpu\s*=\s*"(\w*)"', args)
+    return values[-1] if values and values[-1] else "x64"
 
 ARCHES = {
     "x64": {"name": "x86-64", "triple": "x86_64-unknown-linux-gnu",

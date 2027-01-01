@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Installs one pinned Debian sysroot into a Chromium src directory, if it is not there yet.
+# Chromium's installer decides that by the stamp it writes after a complete install, so a
+# failed or outdated one is replaced.
 # The digest in UPSTREAM.lock must match Chromium's own record in sysroots.json.
 #
 # Usage: tools/fetch-sysroot.sh SRC_DIR amd64|arm64
@@ -13,7 +15,6 @@ case $2 in
 esac
 arch=$2
 cd -- "$1"
-[[ -d build/linux/debian_bullseye_$arch-sysroot ]] && exit 0
 want=$(python3 "$root/tools/lock-value.py" "$root/UPSTREAM.lock" "$key")
 python3 - "$want" "$arch" <<'PY'
 import json, sys

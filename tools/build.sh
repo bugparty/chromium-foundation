@@ -64,6 +64,8 @@ enable_dangling_raw_ptr_checks=false
 use_clang_modules=false
 use_cfi_icall=false"
 ./gn/out/gn gen "out/$out" --args="$args"
+# FOUNDATION_GEN_ONLY=1 stops here. tools/extract.py only needs out/<Config>/args.gn.
+[[ ${FOUNDATION_GEN_ONLY:-0} != 1 ]] || exit 0
 ./gn/out/gn check "out/$out" //foundation:foundation_smoke_test
 ./gn/out/gn check "out/$out" //foundation:base_io_test
 ./gn/out/gn check "out/$out" //foundation:http_stream_test
