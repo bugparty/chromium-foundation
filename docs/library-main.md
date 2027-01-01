@@ -3,8 +3,8 @@ Chromium Foundation library documentation {#mainpage}
 
 This is the consumer documentation for Chromium Foundation: Chromium’s
 `base`, `net`, `url` and `crypto` libraries, plus a small `foundation`
-overlay, packaged so a Linux x86-64 program can link them without building
-Chrome.
+overlay, packaged so a Linux x86-64 or arm64 program can link them without
+building Chrome.
 
 Your code includes Chromium headers and calls those C++ APIs. There is no
 stable ABI and no wrapper that hides Chromium types.
@@ -43,7 +43,8 @@ ICU is linked with its data. `net` uses it for legacy charsets such as GBK.
 Limits
 ------
 
-This is a frozen Chromium 154 snapshot, Linux x86-64 only. HTTP/3 is
+This is a frozen Chromium 154 snapshot, Linux x86-64 and arm64 only, built
+on x86-64. HTTP/3 is
 present in the build but unvalidated. Certificate revocation is not
 checked online. See the repository documents on security, networking and
 process limits.

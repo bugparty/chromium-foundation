@@ -6,17 +6,22 @@ cmake_minimum_required(VERSION 3.20)
 #
 #   cmake -S . -B build && cmake --build build
 #
+# You build on x86-64. To cross-compile for arm64 instead, add
+# -DFOUNDATION_ARCH=aarch64 (needs release v0.3.0 or newer).
+#
 # Override FOUNDATION_VERSION or FOUNDATION_PACKAGE_URL (any URL file(DOWNLOAD) accepts,
 # for example file:///...) to use another release. Pass -DFOUNDATION_PACKAGE_SHA256=<hash>
 # (from the release's SHA256SUMS) to have the download checked.
 set(FOUNDATION_VERSION "v0.2.1" CACHE STRING "Foundation release tag")
+set(FOUNDATION_ARCH "x86_64" CACHE STRING "Target CPU: x86_64 or aarch64")
+set_property(CACHE FOUNDATION_ARCH PROPERTY STRINGS x86_64 aarch64)
 set(FOUNDATION_PACKAGE_URL
-    "https://github.com/bugparty/chromium-foundation/releases/download/${FOUNDATION_VERSION}/foundation-prebuilt-${FOUNDATION_VERSION}-linux-x86_64.tar.zst"
+    "https://github.com/bugparty/chromium-foundation/releases/download/${FOUNDATION_VERSION}/foundation-prebuilt-${FOUNDATION_VERSION}-linux-${FOUNDATION_ARCH}.tar.zst"
     CACHE STRING "Where to download the prebuilt package from")
 set(FOUNDATION_PACKAGE_SHA256 "" CACHE STRING "Optional SHA-256 of the package archive")
 
 # Must happen before project(): the toolchain file picks the compiler.
-set(_pkg_root "${CMAKE_BINARY_DIR}/foundation-package")
+set(_pkg_root "${CMAKE_BINARY_DIR}/foundation-package-${FOUNDATION_ARCH}")
 if(NOT EXISTS "${_pkg_root}/foundation-prebuilt/cmake/FoundationToolchain.cmake")
   set(_archive "${CMAKE_BINARY_DIR}/foundation-prebuilt.tar.zst")
   if(FOUNDATION_PACKAGE_SHA256)

@@ -12,6 +12,17 @@ For faster incremental developer builds, set `FOUNDATION_CCACHE=1` on `tools/bui
 
 GN uses the pinned sysroot (`use_sysroot=true`) for target headers and libraries. A clean Debug experiment found no `/usr/include` entries in Ninja's generated header dependencies; the host still supplies the OS, Python, Ninja, pkg-config and other build execution environment, which is not fully pinned. The configuration also carries upstream settings including disabled file protocol support, BackupRefPtr and dangling pointer checks; these remain unresolved security decisions, not recommended production defaults. Device-bound sessions are disabled; their enabled build is unvalidated. Running tests establishes only the capabilities explicitly exercised in STATUS.md.
 
+### arm64
+
+`build.sh`, `extracted-build.sh` and `test.sh` take an optional second argument, `x64` (default) or `arm64`. An arm64 build is a cross build on x86-64 (`target_cpu="arm64"`) into `out/<Config>-arm64`, with the same pinned Clang plus the pinned Bullseye arm64 sysroot (`linux_sysroot_arm64_sha256`), which `tools/fetch-sysroot.sh` downloads on first use. Chromium publishes no arm64 Linux Clang, so building on an arm64 machine is not supported.
+
+```sh
+./tools/build.sh release arm64
+./tools/test.sh release arm64   # on an arm64 machine, or under an emulator
+```
+
+To run the tests on x86-64, register QEMU to run arm64 programs and point `QEMU_LD_PREFIX` at a real arm64 root filesystem (for example one exported from a `debian:bullseye-slim` arm64 image). The Chromium sysroot does not work for this: its `ld.so` is only usable for linking, and every program segfaults with it. The release workflow runs the arm64 tests on a real arm64 runner. Not tested: kernels with 16 KiB or 64 KiB pages (PartitionAlloc reads the page size at run time on Linux arm64).
+
 The experimental Linux process runner is described in [process.md](process.md).
 
 The build restores the pinned Chromium HSTS list and enables its generator. Chromium ignores stale preloaded data after 70 days; the selected revision was already stale at the recorded 2026-12-06 test date. See [security.md](security.md).
@@ -35,6 +46,8 @@ ctest --test-dir build --output-on-failure
 `tools/tag-release.sh vX.Y.Z "summary"` tags `origin/main` and pushes the tag, which makes the release workflow publish a public release. It refuses a version that exists or is older than the latest tag, and asks before pushing.
 
 ## Prebuilt package for CMake consumers
+
+The release has one package per target CPU, `linux-x86_64` and `linux-aarch64`. `make-package.py` reads the CPU from each output directory's `args.gn`. The aarch64 toolchain file sets `CMAKE_SYSTEM_NAME` and cross-compiles on x86-64.
 
 `tools/make-package.py PACKAGE_DIR Release=GN_OUT [Debug=GN_OUT]` makes a relocatable package from built `//foundation:foundation_lib` outputs. Both configurations are non-component (static) builds: Release is `out/Release`, Debug is `out/DebugStatic` (`tools/build.sh debug-static`: `is_debug=true is_component_build=false`; the ordinary `out/Debug` is a component build of shared libraries and cannot be packaged this way). The package holds `lib/<Config>/` with `libfoundation_lib.a`, `libc++.a`, `libc++abi.a` (full archives), the headers (`include/` shared, `include-<Config>/` generated headers per configuration, about 12,400 files), `FoundationConfig.cmake` and `FoundationToolchain.cmake`. The release workflow publishes it as `foundation-prebuilt-<tag>-linux-x86_64.tar.zst`. Measured on a local build (2026-12-06): 713 MiB unpacked, 76 MiB compressed; the Debug libraries are 533 MiB of that because they carry full debug information. The include paths and definitions, ICU’s among them, are the ones GN gives `//foundation:foundation_smoke_test`, so a consumer can include `unicode/…` headers and gets the bundled ICU rather than the sysroot’s; `examples/cmake-consumer/icu_check.cc` checks that, and the release workflow runs it against the package.
 

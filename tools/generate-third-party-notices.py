@@ -28,7 +28,8 @@ def main():
     unresolved = []
     for directory, dirs, files in os.walk(source, followlinks=False):
         here = Path(directory)
-        dirs[:] = sorted(d for d in dirs if d not in {"out", ".git", "tmp", ".host_tool_cache", "__pycache__"})
+        dirs[:] = sorted(d for d in dirs if d not in {"out", ".git", "tmp", ".host_tool_cache", "__pycache__",
+                                             "debian_bullseye_arm64-sysroot"})
         for name in files:
             path = here / name
             if path.is_symlink():

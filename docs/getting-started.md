@@ -9,6 +9,11 @@ compatible.
 CMake package
 -------------
 
+The example below targets x86-64. From v0.3.0 there is also a
+`...-linux-aarch64.tar.zst` package for arm64: use its URL and hash
+instead. Build it on x86-64, where it cross-compiles; the pinned Clang does
+not run on arm64.
+
 CMake downloads the current release package from its URL. Fetch it
 before `project()`, because the package toolchain selects the pinned
 Clang and Linux sysroot. The first configure also downloads that

@@ -74,11 +74,12 @@ def main():
     actual = hashlib.sha256((TREE / "src/net/http/transport_security_state_static.json").read_bytes()).hexdigest()
     if actual != expected:
         raise SystemExit("HSTS input digest mismatch")
-    sysroot_pin = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
-                                           str(ROOT / "UPSTREAM.lock"), "linux_sysroot_sha256"], text=True).strip()
     sysroots = json.loads((TREE / "src/build/linux/sysroot_scripts/sysroots.json").read_text())
-    if sysroots["bullseye_amd64"]["Sha256Sum"] != sysroot_pin:
-        raise SystemExit("Linux sysroot digest differs from UPSTREAM.lock")
+    for arch, key in (("amd64", "linux_sysroot_sha256"), ("arm64", "linux_sysroot_arm64_sha256")):
+        pin = subprocess.check_output(["python3", str(ROOT / "tools/lock-value.py"),
+                                       str(ROOT / "UPSTREAM.lock"), key], text=True).strip()
+        if sysroots[f"bullseye_{arch}"]["Sha256Sum"] != pin:
+            raise SystemExit(f"Linux {arch} sysroot digest differs from UPSTREAM.lock")
     with tempfile.TemporaryDirectory(prefix="foundation-notices-") as temp:
         generated = Path(temp) / "THIRD_PARTY_NOTICES"
         subprocess.run(["python3", str(ROOT / "tools/generate-third-party-notices.py"),

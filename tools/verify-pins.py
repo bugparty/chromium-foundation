@@ -55,6 +55,8 @@ sr = args.worktree / "src/build/linux/sysroot_scripts/sysroots.json"
 if sr.is_file():
     want = json.loads(sr.read_text())["bullseye_amd64"]["Sha256Sum"]
     report("sysroot sha256", "AUTHORITATIVE", want == lock["linux_sysroot_sha256"], "matches sysroots.json in the worktree")
+    want = json.loads(sr.read_text())["bullseye_arm64"]["Sha256Sum"]
+    report("arm64 sysroot sha256", "AUTHORITATIVE", want == lock["linux_sysroot_arm64_sha256"], "matches sysroots.json in the worktree")
 else:
     report("sysroot sha256", "AUTHORITATIVE", False, f"{sr} not found")
 # Chromium commit: published as a tag on Gitiles.

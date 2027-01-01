@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-case ${1:-} in debug) out=Debug;; debug-static) out=DebugStatic;; release) out=Release;; *) echo "Usage: $0 debug|debug-static|release" >&2; exit 2;; esac
+usage="Usage: $0 debug|debug-static|release [x64|arm64]"
+case ${1:-} in debug) config=Debug;; debug-static) config=DebugStatic;; release) config=Release;; *) echo "$usage" >&2; exit 2;; esac
+# arm64 is cross-compiled on x86-64 into out/<Config>-arm64.
+cpu=${2:-x64}
+case $cpu in x64) out=$config;; arm64) out=$config-arm64;; *) echo "$usage" >&2; exit 2;; esac
 python3 "$root/tools/verify-extraction.py"
 cd "$root/src"
 # The pinned Clang is a build input and is not part of the snapshot. Download it by the
@@ -20,22 +24,12 @@ if [[ ! -x $clang_dir/bin/clang ]]; then
   printf '%s\n' "$rev" > "$clang_dir/cr_build_revision"
 fi
 # The Debian sysroot is a build input and is not part of the snapshot (see
-# docs/license-review.md). Fetch it by the digest pinned in UPSTREAM.lock.
-sysroot_dir=build/linux/debian_bullseye_amd64-sysroot
-if [[ ! -d $sysroot_dir ]]; then
-  lock="$root/UPSTREAM.lock"
-  want=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_sha256)
-  arch=$(python3 "$root/tools/lock-value.py" "$lock" linux_sysroot_arch)
-  python3 - "$want" <<'PY'
-import json, sys
-with open("build/linux/sysroot_scripts/sysroots.json") as stream:
-    actual = json.load(stream)["bullseye_amd64"]["Sha256Sum"]
-if actual != sys.argv[1]:
-    raise SystemExit(f"Pinned sysroot digest mismatch: {actual}")
-PY
-  python3 build/linux/sysroot_scripts/install-sysroot.py --arch="$arch"
-fi
-gn_args=$(cat "$root/config/$out.gn")
+# docs/license-review.md). Fetch it by the digest pinned in UPSTREAM.lock. An arm64
+# build also needs the amd64 one, for the tools it runs while building.
+"$root/tools/fetch-sysroot.sh" . amd64
+[[ $cpu != arm64 ]] || "$root/tools/fetch-sysroot.sh" . arm64
+gn_args=$(cat "$root/config/$config.gn")
+[[ $cpu != arm64 ]] || gn_args+=$'\ntarget_cpu = "arm64"'
 case ${FOUNDATION_CCACHE:-0} in
   0) ;;
   1)

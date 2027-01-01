@@ -1,11 +1,13 @@
-# Builds and tests Foundation from scratch and publishes two assets to a GitHub release:
+# Builds and tests Foundation from scratch and publishes these assets to a GitHub release:
 #   * foundation-snapshot-<tag>-source.tar.zst: the source snapshot (no binaries, no sysroot,
 #     no compiler; extracted-build.sh downloads those by pinned digest);
-#   * foundation-prebuilt-<tag>-linux-x86_64.tar.zst: the prebuilt static libraries and headers
-#     for CMake consumers (see tools/make-package.py). This is binary distribution; the owner
-#     decided to publish it on 2026-12-06 (docs/license-review.md).
-# Run on GitHub (workflow_dispatch) on 2026-12-06 and 2026-12-07; the tag-triggered publish
-# step ran for the first time with tag v0.1.0. ccache is restored via actions/cache.
+#   * foundation-prebuilt-<tag>-linux-x86_64.tar.zst and ...-linux-aarch64.tar.zst: the prebuilt
+#     static libraries and headers for CMake consumers (see tools/make-package.py). This is
+#     binary distribution; the owner decided to publish it on 2026-12-06 (docs/license-review.md).
+# The arm64 libraries are cross-compiled on x86-64 (Chromium publishes no arm64 Linux Clang)
+# from the same snapshot that is published, then tested on an arm64 runner.
+# Jobs: snapshot (x86-64) -> arm64-build (x86-64) -> arm64-test (arm64) -> publish (tags only).
+# ccache is restored via actions/cache.
 name: release-source
 
 on:
@@ -14,14 +16,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write        # create the release
-  id-token: write        # build provenance
-  attestations: write
+  contents: read
 
 jobs:
   snapshot:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write      # build provenance
+      attestations: write
     env:
       # ccache is keyed on the preprocessed source, flags and compiler, so a hit is the
       # same object a compile would produce. Measured locally (2026-12-06): a cold Release
@@ -80,15 +84,14 @@ jobs:
         run: |
           mkdir dist
           # Build outputs are not part of the snapshot.
-          tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_amd64-sysroot' \
+          tar --exclude='snapshot/src/out' --exclude='snapshot/src/build/linux/debian_bullseye_*-sysroot' \
               --exclude='snapshot/src/third_party/llvm-build' \
-              -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME}-source.tar.zst"
+              -C work -cf - snapshot | zstd -19 -T0 -o "dist/foundation-snapshot-${GITHUB_REF_NAME//\//-}-source.tar.zst"
           # Prebuilt package with Release and (static) Debug libraries from the extracted snapshot.
           python3 tools/make-package.py work/foundation-prebuilt \
               Release=work/snapshot/src/out/Release Debug=work/snapshot/src/out/DebugStatic
-          tar -C work -cf - foundation-prebuilt | zstd -19 -T0 -o "dist/foundation-prebuilt-${GITHUB_REF_NAME}-linux-x86_64.tar.zst"
+          tar -C work -cf - foundation-prebuilt | zstd -19 -T0 -o "dist/foundation-prebuilt-${GITHUB_REF_NAME//\//-}-linux-x86_64.tar.zst"
           cp THIRD_PARTY_NOTICES LICENSE UPSTREAM.lock dist/
-          (cd dist && sha256sum * > SHA256SUMS)
           ls -la dist
           ccache -s
 
@@ -109,11 +112,153 @@ jobs:
         with:
           subject-path: dist/foundation-*.tar.zst
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-x86_64
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+
+  arm64-build:
+    needs: snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      FOUNDATION_CCACHE: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 4G
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-arm64-${{ runner.os }}-${{ hashFiles('UPSTREAM.lock', 'patches/**', 'src/foundation/**', 'tools/build.sh') }}
+          restore-keys: ccache-arm64-${{ runner.os }}-
+
+      - name: Prepare machine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache ninja-build pkg-config unzip xz-utils zstd curl python3
+
+      # Build from the snapshot that will be published, not from a second bootstrap.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-x86_64
+          path: x86_64
+
+      - name: Cross-build the snapshot for arm64 (Release and static Debug)
+        run: |
+          mkdir work
+          tar -xf x86_64/foundation-snapshot-*-source.tar.zst -C work
+          work/snapshot/tools/extracted-build.sh release arm64
+          work/snapshot/tools/extracted-build.sh debug-static arm64
+          python3 work/snapshot/tools/verify-extraction.py
+          df -h /
+
+      - name: Package
+        run: |
+          mkdir dist
+          python3 tools/make-package.py work/foundation-prebuilt \
+              Release=work/snapshot/src/out/Release-arm64 Debug=work/snapshot/src/out/DebugStatic-arm64
+          tar -C work -cf - foundation-prebuilt | zstd -19 -T0 -o "dist/foundation-prebuilt-${GITHUB_REF_NAME//\//-}-linux-aarch64.tar.zst"
+          ccache -s
+
+      - name: Use the prebuilt package from CMake
+        run: |
+          package="$PWD/work/foundation-prebuilt"
+          for config in Release Debug; do
+            cmake -S examples/cmake-package-consumer -B "work/consumer-$config" -G Ninja \
+              -DCMAKE_BUILD_TYPE="$config" \
+              -DCMAKE_TOOLCHAIN_FILE="$package/cmake/FoundationToolchain.cmake" \
+              -DCMAKE_PREFIX_PATH="$package"
+            cmake --build "work/consumer-$config"
+          done
+
+      # The arm64 runner cannot build, so hand it the test programs, the test data and
+      # test.sh. Stripped, because the static Debug programs are large.
+      - name: Collect the test programs
+        run: |
+          strip="$PWD/work/snapshot/src/third_party/llvm-build/Release+Asserts/bin/llvm-strip"
+          mkdir -p bundle/tools bundle/src/foundation bundle/consumer
+          cp work/snapshot/tools/test.sh bundle/tools/
+          cp -a work/snapshot/src/foundation/tests bundle/src/foundation/
+          for out in Release-arm64 DebugStatic-arm64; do
+            mkdir -p "bundle/src/out/$out"
+            for name in foundation_smoke_test base_io_test http_stream_test runtime_test process_test \
+                        watcher_test http_lifecycle_test hsts_test public_tls_test brp_probe \
+                        structured_headers_test process_edge_test http_edge_test exceptions_test icu_test; do
+              "$strip" -o "bundle/src/out/$out/$name" "work/snapshot/src/out/$out/$name"
+            done
+          done
+          for config in Release Debug; do
+            "$strip" -o "bundle/consumer/icu_check-$config" "work/consumer-$config/icu_check"
+          done
+          tar -C bundle -czf arm64-tests.tar.gz .
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/foundation-*.tar.zst
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-aarch64
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm64-tests
+          path: arm64-tests.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
+  arm64-test:
+    needs: arm64-build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: arm64-tests
+
+      - name: Run the test suite and the package consumer on arm64
+        run: |
+          test "$(uname -m)" = aarch64
+          mkdir bundle
+          tar -xzf arm64-tests.tar.gz -C bundle
+          export FOUNDATION_WORKTREE="$PWD/bundle"
+          bundle/tools/test.sh release arm64
+          bundle/tools/test.sh debug-static arm64
+          bundle/consumer/icu_check-Release
+          bundle/consumer/icu_check-Debug
+
+  publish:
+    needs: [snapshot, arm64-build, arm64-test]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # create the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd dist && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          ls -la dist
           gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Foundation $GITHUB_REF_NAME" \
-            --notes "foundation-snapshot-*: source snapshot (builds locally; downloads the pinned Clang and sysroot). foundation-prebuilt-*: prebuilt static libraries and headers for CMake projects (use cmake/FoundationToolchain.cmake). Linux x86-64 only. THIRD_PARTY_NOTICES is the owner-reviewed notice file, not a lawyer-reviewed one; see docs/license-review.md."
+            --notes "foundation-snapshot-*: source snapshot (builds locally; downloads the pinned Clang and sysroot; 'extracted-build.sh release arm64' cross-compiles). foundation-prebuilt-*-linux-x86_64 and -linux-aarch64: prebuilt static libraries and headers for CMake projects (use cmake/FoundationToolchain.cmake). Linux only. Both packages are built on x86-64: the arm64 one cross-compiles, and you cannot build with it on an arm64 machine. THIRD_PARTY_NOTICES is the owner-reviewed notice file, not a lawyer-reviewed one; see docs/license-review.md."

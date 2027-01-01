@@ -26,6 +26,10 @@ The owner decided to publish a prebuilt static-library package (`tools/make-pack
 - Question 5 for BoringSSL: see the re-examination under question 5 (Apache-2.0; ship the notices). The package includes `THIRD_PARTY_NOTICES`, `LICENSE` and `NAIVEPROXY-LICENSE` at its top level.
 - Not done: the other components were not checked one by one for binary-distribution terms, and no lawyer reviewed anything. `THIRD_PARTY_NOTICES` still carries its "REVIEW DRAFT" heading; the owner can remove it when satisfied.
 
+## arm64 package (2026-12-31)
+
+From v0.3.0 the release also publishes an aarch64 package, on the same terms as the x86-64 one: three static libraries, headers and notices, with no sysroot and no compiler. `llvm-ar t` on its Release and Debug archives found no glibc, `libgcc` or crt objects. A `-Wl,--trace` of the arm64 Release `foundation_smoke_test` shows glibc 2.31-13+deb11u5 and gcc-10 10.2.1-6, the same versions as amd64, with one difference: objects from `libgcc.a` are also copied into the executable (GPL-3.0-or-later with the GCC Runtime Library Exception; the gcc-10 copyright file already in `THIRD_PARTY_NOTICES` covers that source package). The notices' sysroot section describes the amd64 trace only and was not changed. No human has reviewed this.
+
 ## Questions for counsel
 
 1. Binaries link the glibc shared libraries dynamically (replaceable on the host) but statically include `Scrt1.o`, `crti.o`, `crtn.o` and `libc_nonshared.a`. Is shipping them without the glibc source, and with only Debian's copyright file, enough under LGPL-2.1+? The embedded copyright file does not discuss these start-up files.
