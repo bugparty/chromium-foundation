@@ -29,8 +29,8 @@ endif()
 include(FetchContent)
 FetchContent_Declare(
   foundation
-  URL https://github.com/bugparty/chromium-foundation/releases/download/v0.2.1/foundation-prebuilt-v0.2.1-linux-x86_64.tar.zst
-  URL_HASH SHA256=af8b2f19c7bcb917572566e0826719b2bf8f488b561636222766f9f5d4bb832b
+  URL https://github.com/bugparty/chromium-foundation/releases/download/v0.3.0/foundation-prebuilt-v0.3.0-linux-x86_64.tar.zst
+  URL_HASH SHA256=e1c79bceb8f2e490a1fc7c6f11cc466b878aa58f97851a69f46319f301cee5e5
 )
 FetchContent_MakeAvailable(foundation)
 

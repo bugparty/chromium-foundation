@@ -45,7 +45,7 @@ ctest --test-dir build --output-on-failure
 
 ## Publishing a release
 
-`tools/tag-release.sh vX.Y.Z "summary"` tags `origin/main` and pushes the tag, which makes the release workflow publish a public release. It refuses a version that exists or is older than the latest tag, and asks before pushing.
+`tools/tag-release.sh vX.Y.Z "summary"` tags `origin/main` and pushes the tag, which makes the release workflow publish a public release. It refuses a version that exists or is older than the latest tag, and asks before pushing. The release notes come from `.github/release-notes.md` (the workflow fills in the tag, the Chromium version and the package hashes), followed by GitHub's list of merged pull requests.
 
 ## Prebuilt package for CMake consumers
 
