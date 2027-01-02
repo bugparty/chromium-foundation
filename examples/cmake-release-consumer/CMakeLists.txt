@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.20)
 # Override FOUNDATION_VERSION or FOUNDATION_PACKAGE_URL (any URL file(DOWNLOAD) accepts,
 # for example file:///...) to use another release. Pass -DFOUNDATION_PACKAGE_SHA256=<hash>
 # (from the release's SHA256SUMS) to have the download checked.
-set(FOUNDATION_VERSION "v0.2.1" CACHE STRING "Foundation release tag")
+set(FOUNDATION_VERSION "v0.3.0" CACHE STRING "Foundation release tag")
 set(FOUNDATION_ARCH "x86_64" CACHE STRING "Target CPU: x86_64 or aarch64")
 set_property(CACHE FOUNDATION_ARCH PROPERTY STRINGS x86_64 aarch64)
 set(FOUNDATION_PACKAGE_URL
